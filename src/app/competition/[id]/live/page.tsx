@@ -7,7 +7,7 @@ import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
 import { UpNextPreview } from "@/components/UpNextPreview";
 import { CurrentPilotStats } from "@/components/CurrentPilotStats";
 import { UndoButton } from "@/components/UndoButton";
-import { PersistentQR } from "@/components/PersistentQR";
+import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users } from "lucide-react";
@@ -64,6 +64,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         <h1 className="text-xl font-bold tracking-tight text-white/50">
                             GP LIVE
                         </h1>
+                        <QRToggle />
                     </div>
                     <div className="flex items-center gap-4">
                         <UndoButton competitionId={id} disabled={participants.length === 0} />
@@ -83,13 +84,10 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
                         {/* UP NEXT - Moved to Left Column */}
                         <div className="space-y-2">
-                            <h2 className="text-sm font-bold flex items-center gap-2 text-neutral-400 uppercase tracking-wider">
-                                Próximas Carreras
-                            </h2>
                             {!isFinished && nextRaces.length > 1 ? (
-                                <UpNextPreview races={nextRaces as any} />
+                                <UpNextPreview races={nextRaces.slice(1) as any} />
                             ) : (
-                                <div className="text-xs text-neutral-600 italic pl-6">No hay más carreras en cola</div>
+                                <div className="text-xs text-neutral-600 italic pl-6 pt-4">No hay más carreras en cola</div>
                             )}
                         </div>
                     </div>
@@ -149,11 +147,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
             </div>
 
             {/* Persistent QR (Fixed Bottom Right) */}
-            <div className="fixed bottom-4 right-4 z-50 hidden md:block opacity-80 hover:opacity-100 transition-opacity">
-                <div className="bg-white p-2 rounded-lg shadow-xl">
-                    <PersistentQR />
-                </div>
-            </div>
+            <QRDisplay />
         </div>
     )
 }

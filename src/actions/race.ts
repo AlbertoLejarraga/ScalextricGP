@@ -22,7 +22,7 @@ export async function getNextRaces(competitionId: string) {
         .eq('competition_id', competitionId)
         .eq('status', 'pending')
         .order('order_index', { ascending: true })
-        .limit(5)
+        .limit(100)
 
     if (error) {
         console.error('Error fetching next races', error)

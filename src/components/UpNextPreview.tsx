@@ -17,22 +17,26 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
 
     return (
         <div className="space-y-4">
-            {/* List All */}
-            {races.map((race, idx) => {
-                const isNext = idx === 0;
-                return (
-                    <Card key={race.id} className={`border-neutral-800 bg-neutral-900/50 backdrop-blur transition-all ${isNext ? 'border-l-4 border-l-blue-500 shadow-lg bg-neutral-900' : 'opacity-80'}`}>
+
+            {/* Next One - Featured */}
+            <h3 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+                Próximas Carreras
+            </h3>
+
+            {
+                nextOne && (
+                    <Card className="border-l-4 border-l-blue-500 shadow-lg bg-neutral-900 border-neutral-800">
                         <CardHeader className="py-3 pb-2">
                             <div className="flex justify-between items-center">
-                                <CardTitle className={`text-sm tracking-wider font-bold flex items-center gap-2 ${isNext ? 'text-blue-400' : 'text-neutral-500'}`}>
-                                    {isNext && <Clock className="w-4 h-4" />}
-                                    {isNext ? 'A CONTINUACIÓN' : 'PRÓXIMAMENTE'} (Carrera #{race.order_index})
+                                <CardTitle className="text-sm tracking-wider font-bold flex items-center gap-2 text-blue-400">
+                                    <Clock className="w-4 h-4" />
+                                    A CONTINUACIÓN (Carrera #{nextOne.order_index})
                                 </CardTitle>
                             </div>
                         </CardHeader>
                         <CardContent className="py-3 pt-0">
                             <div className="flex flex-col gap-2 mt-2">
-                                {race.race_participants.map(p => (
+                                {nextOne.race_participants.map(p => (
                                     <div key={p.id} className="flex items-center gap-3 bg-white/5 p-2 rounded-lg border border-white/5">
                                         <div className="relative w-8 h-8 flex-shrink-0">
                                             {p.player.avatar_url ? (
@@ -52,7 +56,32 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                         </CardContent>
                     </Card>
                 )
-            })}
+            }
+
+            {/* Rest - Compact List */}
+            {
+                later.length > 0 && (
+                    <div className="space-y-2">
+                        <h4 className="text-xs font-bold text-neutral-500 uppercase tracking-wider mt-4">En Cola</h4>
+                        <div className="max-h-[400px] overflow-y-auto pr-2 space-y-2 custom-scrollbar">
+                            {later.map((race) => (
+                                <div key={race.id} className="bg-neutral-900/40 p-3 rounded border border-white/5 flex items-center gap-4 text-sm">
+                                    <span className="text-neutral-500 font-mono text-xs font-bold w-6">#{race.order_index}</span>
+                                    <div className="flex flex-wrap gap-2 items-center flex-1">
+                                        {race.race_participants.map((p, i) => (
+                                            <div key={p.id} className="flex items-center gap-1.5">
+                                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: p.team.color }}></div>
+                                                <span className="text-neutral-300">{p.player.name}</span>
+                                                {i < race.race_participants.length - 1 && <span className="text-neutral-600">vs</span>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )
+            }
         </div>
     )
 }
