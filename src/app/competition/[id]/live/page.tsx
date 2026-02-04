@@ -1,0 +1,159 @@
+import { getNextRaces, undoLastRace } from "@/actions/race";
+import { createClient } from "@/lib/supabase";
+import { calculateTeamStandings, calculatePlayerStandings } from "@/lib/logic/scoring";
+import { RaceInput } from "@/components/RaceInput";
+import { Leaderboard } from "@/components/Leaderboard";
+import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
+import { UpNextPreview } from "@/components/UpNextPreview";
+import { CurrentPilotStats } from "@/components/CurrentPilotStats";
+import { UndoButton } from "@/components/UndoButton";
+import { PersistentQR } from "@/components/PersistentQR";
+import { WinnerModal } from "@/components/WinnerModal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Trophy, Users } from "lucide-react";
+
+async function getCompetitionState(id: string) {
+    const supabase = await createClient();
+
+    // 1. Teams
+    const { data: teams } = await supabase.from('teams').select('*').eq('competition_id', id);
+
+    // 2. Participants (All) needed for standings
+    const { data: participants } = await supabase
+        .from('race_participants')
+        .select(`
+            *,
+            player:players(*),
+            team:teams(*),
+            race:races!inner(competition_id)
+        `)
+        .eq('race.competition_id', id);
+
+    return {
+        teams: teams || [],
+        participants: participants || []
+    }
+}
+
+export default async function LivePage(props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
+    const { id } = params;
+
+    const nextRaces = await getNextRaces(id); // Returns up to 2 currently. Can update action to return 3 if needed, or stick to 2.
+    // Ideally needs 3? The preview handles array properly.
+
+    const { teams, participants } = await getCompetitionState(id);
+
+    // Calc Standings
+    const teamStandings = calculateTeamStandings(teams, participants as any);
+    const playerStandings = calculatePlayerStandings(participants as any);
+
+    const isFinished = nextRaces.length === 0 && participants.length > 0;
+    const currentRace = nextRaces[0];
+
+    // Winner Data
+    const winnerTeam = teamStandings.length > 0 ? teamStandings[0] : null;
+
+    return (
+        <div className="min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 text-white p-2 lg:p-6 relative">
+            <div className="w-full max-w-[1800px] mx-auto space-y-4">
+
+                {/* Header Actions */}
+                <div className="flex justify-between items-center mb-2">
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-xl font-bold tracking-tight text-white/50">
+                            GP LIVE
+                        </h1>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <UndoButton competitionId={id} disabled={participants.length === 0} />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-x-6 gap-y-4">
+
+                    {/* LEFT COLUMN: TEAM STANDINGS + UP NEXT (3/12) */}
+                    <div className="xl:col-span-3 order-2 xl:order-1 space-y-6">
+                        <div className="space-y-2">
+                            <h2 className="text-sm font-bold flex items-center gap-2 text-blue-400 uppercase tracking-wider">
+                                <Trophy className="w-4 h-4" /> Escuderías
+                            </h2>
+                            <Leaderboard stats={teamStandings} />
+                        </div>
+
+                        {/* UP NEXT - Moved to Left Column */}
+                        <div className="space-y-2">
+                            <h2 className="text-sm font-bold flex items-center gap-2 text-neutral-400 uppercase tracking-wider">
+                                Próximas Carreras
+                            </h2>
+                            {!isFinished && nextRaces.length > 1 ? (
+                                <UpNextPreview races={nextRaces as any} />
+                            ) : (
+                                <div className="text-xs text-neutral-600 italic pl-6">No hay más carreras en cola</div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* CENTER COLUMN: ACTION & CURRENT STATS (6/12) */}
+                    <div className="xl:col-span-6 order-1 xl:order-2 space-y-6">
+                        {isFinished ? (
+                            <div className="p-12 text-center space-y-6 bg-yellow-500/10 rounded-3xl border border-yellow-500/20 backdrop-blur-sm animate-in fade-in zoom-in duration-500 mt-10">
+                                <Trophy className="w-32 h-32 text-yellow-500 mx-auto" />
+                                <div>
+                                    <h2 className="text-5xl font-black text-yellow-500 mb-4">¡FINALIZADO!</h2>
+                                    <p className="text-2xl text-neutral-300">Una carrera histórica.</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="relative z-10 scale-100 origin-top">
+                                    <RaceInput
+                                        raceId={currentRace.id}
+                                        // @ts-ignore
+                                        participants={currentRace.race_participants}
+                                        raceIndex={currentRace.order_index}
+                                    />
+                                </div>
+
+                                {/* CURRENT PILOT STATS - Added to Center */}
+                                <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300">
+                                    <CurrentPilotStats
+                                        // @ts-ignore
+                                        participants={currentRace.race_participants}
+                                        allPlayerStats={playerStandings}
+                                    />
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    {/* RIGHT COLUMN: PLAYER STANDINGS (3/12) */}
+                    <div className="xl:col-span-3 order-3">
+                        <div className="sticky top-20 space-y-2">
+                            <h2 className="text-sm font-bold flex items-center gap-2 text-purple-400 uppercase tracking-wider">
+                                <Users className="w-4 h-4" /> Pilotos
+                            </h2>
+                            <PlayerLeaderboard stats={playerStandings} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Modals */}
+                {isFinished && winnerTeam && (
+                    <WinnerModal
+                        isOpen={true}
+                        winnerName={winnerTeam.team_name}
+                        teamColor={winnerTeam.team_color}
+                    />
+                )}
+            </div>
+
+            {/* Persistent QR (Fixed Bottom Right) */}
+            <div className="fixed bottom-4 right-4 z-50 hidden md:block opacity-80 hover:opacity-100 transition-opacity">
+                <div className="bg-white p-2 rounded-lg shadow-xl">
+                    <PersistentQR />
+                </div>
+            </div>
+        </div>
+    )
+}
