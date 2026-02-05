@@ -67,6 +67,13 @@ export default async function Home() {
         )}
 
       </div>
+
+      {/* Footer Attribution */}
+      <div className="mt-12 py-8 border-t border-white/5 w-full max-w-2xl text-center">
+        <p className="text-xs font-black tracking-[0.2em] text-neutral-600 uppercase italic">
+          Created by @alberto_leja
+        </p>
+      </div>
     </div>
   )
 }

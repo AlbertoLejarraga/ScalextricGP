@@ -1,8 +1,9 @@
 import { createClient } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, Medal, Flag, Users } from 'lucide-react';
+import { Trophy, Medal, Flag, Users, CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { AvatarEditor } from "@/components/AvatarEditor";
+import { PilotCardDialog } from "@/components/PilotCard";
 
 export default async function PlayerStatsPage(props: { params: Promise<{ id: string }> }) {
     const params = await props.params;
@@ -96,8 +97,24 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                         )}
                         <AvatarEditor playerId={player.id} currentAvatar={player.avatar_url} />
                     </div>
-                    <div>
-                        <h1 className="text-4xl font-bold">{player.name}</h1>
+                    <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-4">
+                            <h1 className="text-4xl font-bold">{player.name}</h1>
+                            <PilotCardDialog
+                                // @ts-ignore
+                                player={player}
+                                // @ts-ignore
+                                team={{ name: 'SCALEXTRIC', color: '#3b82f6' }} // Default color for global view
+                                stats={{
+                                    player_id: player.id,
+                                    player_name: player.name,
+                                    total_points: results.reduce((acc, r) => acc + (r.result_points || 0), 0),
+                                    wins: wins,
+                                    races_played: totalRaces,
+                                    average_points: totalRaces > 0 ? results.reduce((acc, r) => acc + (r.result_points || 0), 0) / totalRaces : 0
+                                } as any}
+                            />
+                        </div>
                         <p className="text-neutral-400">Estadísticas Históricas</p>
                     </div>
                 </div>

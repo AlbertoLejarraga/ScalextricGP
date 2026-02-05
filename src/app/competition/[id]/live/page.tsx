@@ -29,9 +29,13 @@ async function getCompetitionState(id: string) {
         `)
         .eq('race.competition_id', id);
 
+    // 3. Races (All) needed for streaks
+    const { data: races } = await supabase.from('races').select('*').eq('competition_id', id).order('order_index');
+
     return {
         teams: teams || [],
-        participants: participants || []
+        participants: participants || [],
+        races: races || []
     }
 }
 
@@ -39,14 +43,13 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
     const params = await props.params;
     const { id } = params;
 
-    const nextRaces = await getNextRaces(id); // Returns up to 2 currently. Can update action to return 3 if needed, or stick to 2.
-    // Ideally needs 3? The preview handles array properly.
+    const nextRaces = await getNextRaces(id);
 
-    const { teams, participants } = await getCompetitionState(id);
+    const { teams, participants, races } = await getCompetitionState(id);
 
     // Calc Standings
     const teamStandings = calculateTeamStandings(teams, participants as any);
-    const playerStandings = calculatePlayerStandings(participants as any);
+    const playerStandings = calculatePlayerStandings(participants as any, races as any);
 
     const isFinished = nextRaces.length === 0 && participants.length > 0;
     const currentRace = nextRaces[0];
@@ -110,6 +113,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                         // @ts-ignore
                                         participants={currentRace.race_participants}
                                         raceIndex={currentRace.order_index}
+                                        playerStats={playerStandings}
                                     />
                                 </div>
 

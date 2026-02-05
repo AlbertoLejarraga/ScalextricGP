@@ -1,6 +1,7 @@
 import { TeamStats } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
 export function Leaderboard({ stats }: { stats: TeamStats[] }) {
     return (
@@ -9,6 +10,7 @@ export function Leaderboard({ stats }: { stats: TeamStats[] }) {
                 <CardTitle className="text-white">Clasificación en Vivo</CardTitle>
             </CardHeader>
             <CardContent>
+                <LeaderboardStoryDialog stats={stats as any} type="teams" />
                 <Table>
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">

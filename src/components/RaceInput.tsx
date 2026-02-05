@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { RaceParticipant, Player, Team } from "@/types/database"
+import { RaceParticipant, Player, Team, PlayerStats } from "@/types/database"
 import { submitRaceResult } from "@/actions/race"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -13,11 +13,13 @@ type ParticipantWithDetails = RaceParticipant & { player: Player; team: Team }
 export function RaceInput({
     raceId,
     participants,
-    raceIndex
+    raceIndex,
+    playerStats = []
 }: {
     raceId: string,
     participants: ParticipantWithDetails[],
-    raceIndex: number
+    raceIndex: number,
+    playerStats?: PlayerStats[]
 }) {
     // State: map of playerId -> Rank (number)
     const [ranks, setRanks] = useState<Record<string, string>>({})
@@ -82,66 +84,77 @@ export function RaceInput({
             </CardHeader>
             <CardContent className="pt-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {participants.map((p) => (
-                        <div key={p.id} className="relative group flex flex-col items-center bg-neutral-800/20 p-6 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40">
-                            {/* Avatar / Number Badge */}
-                            <div className="relative mb-4">
-                                {p.player.avatar_url ? (
-                                    <div className="relative w-32 h-32">
-                                        <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-xl group-hover:bg-blue-500/40 transition-all"></div>
-                                        <img
-                                            src={p.player.avatar_url}
-                                            className="relative w-32 h-32 rounded-2xl object-cover border-2 border-neutral-700 shadow-2xl group-hover:border-blue-500/50 transition-all"
-                                            alt={p.player.name}
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="w-24 h-24 rounded-2xl bg-neutral-800 flex items-center justify-center text-4xl font-black text-white border-2 border-neutral-700 shadow-xl">
+                    {participants.map((p) => {
+                        const hasStreak = playerStats.find(ps => ps.player_id === p.player_id && (ps as any).current_streak >= 3);
+                        return (
+                            <div key={p.id} className="relative group flex flex-col items-center bg-neutral-800/20 p-6 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40">
+                                {/* Avatar / Number Badge */}
+                                <div className="relative mb-4">
+                                    {p.player.avatar_url ? (
+                                        <div className="relative w-32 h-32">
+                                            <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-xl group-hover:bg-blue-500/40 transition-all"></div>
+                                            <img
+                                                src={p.player.avatar_url}
+                                                className="relative w-32 h-32 rounded-2xl object-cover border-2 border-neutral-700 shadow-2xl group-hover:border-blue-500/50 transition-all"
+                                                alt={p.player.name}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="w-24 h-24 rounded-2xl bg-neutral-800 flex items-center justify-center text-4xl font-black text-white border-2 border-neutral-700 shadow-xl">
+                                            {p.player.number}
+                                        </div>
+                                    )}
+                                    <div
+                                        className="absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold text-white"
+                                        style={{ backgroundColor: p.team.color }}
+                                    >
                                         {p.player.number}
                                     </div>
-                                )}
-                                <div
-                                    className="absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold text-white"
-                                    style={{ backgroundColor: p.team.color }}
-                                >
-                                    {p.player.number}
+                                    {hasStreak && (
+                                        <div className="absolute -top-3 -right-3 flex items-center animate-bounce z-20 pointer-events-none" title="¡REY DE LA PISTA! 3+ victorias seguidas">
+                                            <span className="text-2xl drop-shadow-[0_0_8px_rgba(249,115,22,0.8)]">🔥</span>
+                                            <span className="text-2xl drop-shadow-[0_0_8px_rgba(234,179,8,0.8)]">👑</span>
+                                        </div>
+                                    )}
                                 </div>
-                            </div>
 
-                            {/* Driver Info */}
-                            <div className="text-center mb-6 w-full">
-                                <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 truncate px-2">{p.team.name}</div>
-                                {p.player.global_player_id ? (
-                                    <Link
-                                        href={`/stats/${p.player.global_player_id}`}
-                                        className="text-xl font-bold text-white hover:text-blue-400 transition-colors tracking-tight"
-                                        target="_blank"
-                                    >
-                                        {p.player.name.toUpperCase()}
-                                    </Link>
-                                ) : (
-                                    <span className="text-xl font-bold text-white tracking-tight">{p.player.name.toUpperCase()}</span>
-                                )}
-                            </div>
+                                {/* Driver Info */}
+                                <div className="text-center mb-6 w-full px-2">
+                                    <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 truncate">{p.team.name}</div>
+                                    <div className="flex items-center justify-center gap-2">
+                                        {p.player.global_player_id ? (
+                                            <Link
+                                                href={`/stats/${p.player.global_player_id}`}
+                                                className="text-xl font-bold text-white hover:text-blue-400 transition-colors tracking-tight truncate"
+                                                target="_blank"
+                                            >
+                                                {p.player.name.toUpperCase()}
+                                            </Link>
+                                        ) : (
+                                            <span className="text-xl font-bold text-white tracking-tight truncate">{p.player.name.toUpperCase()}</span>
+                                        )}
+                                    </div>
+                                </div>
 
-                            {/* Rank Selection */}
-                            <Select
-                                value={ranks[p.player.id] || ''}
-                                onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
-                            >
-                                <SelectTrigger className="w-full bg-black/40 border-neutral-700 text-white h-11 font-bold">
-                                    <SelectValue placeholder="POSICIÓN" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
-                                    {availableRanks.map(r => (
-                                        <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-3 font-bold">
-                                            {r}{r === '1' ? 'º' : r === '2' ? 'º' : r === '3' ? 'º' : 'º'} LUGAR
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    ))}
+                                {/* Rank Selection */}
+                                <Select
+                                    value={ranks[p.player.id] || ''}
+                                    onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
+                                >
+                                    <SelectTrigger className="w-full bg-black/40 border-neutral-700 text-white h-11 font-bold">
+                                        <SelectValue placeholder="POSICIÓN" />
+                                    </SelectTrigger>
+                                    <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
+                                        {availableRanks.map(r => (
+                                            <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-3 font-bold">
+                                                {r}{r === '1' ? 'º' : r === '2' ? 'º' : r === '3' ? 'º' : 'º'} LUGAR
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        );
+                    })}
                 </div>
 
                 <Button

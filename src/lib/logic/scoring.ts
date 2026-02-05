@@ -1,4 +1,4 @@
-import { RaceParticipant, Team, TeamStats, PlayerStats } from "@/types/database";
+import { RaceParticipant, Team, TeamStats, PlayerStats, Race } from "@/types/database";
 
 /**
  * Calculates points for a given rank in a race of N players.
@@ -81,7 +81,8 @@ export function calculateTeamStandings(
 }
 
 export function calculatePlayerStandings(
-    allParticipants: (RaceParticipant & { player: { id: string, name: string, number: string, avatar_url?: string } })[]
+    allParticipants: (RaceParticipant & { player: { id: string, name: string, number: string, avatar_url?: string } })[],
+    races?: Race[]
 ): PlayerStats[] {
     const statsMap = new Map<string, PlayerStats>();
 
@@ -116,6 +117,34 @@ export function calculatePlayerStandings(
                 }
                 if (part.result_rank === 1) (stat as any).wins++;
             }
+        }
+    }
+
+    // Streak logic if races are provided
+    if (races) {
+        const finishedRaces = races
+            .filter(r => r.status === 'finished')
+            .sort((a, b) => a.order_index - b.order_index);
+
+        for (const stat of statsMap.values()) {
+            let currentStreak = 0;
+            let maxStreak = 0;
+
+            for (const race of finishedRaces) {
+                const p = allParticipants.find(ap => ap.race_id === race.id && ap.player_id === stat.player_id);
+                if (p && p.result_rank === 1) {
+                    currentStreak++;
+                } else if (p) {
+                    currentStreak = 0;
+                }
+                // if not in race, we don't break streak? usually streaks are for consecutive races played
+                // but here it's about wins in the competition, so if they don't play a race it doesn't break it
+                // but let's stick to "consecutive finishes in 1st place among races they participated in"
+                // OR "consecutive wins in the overall race sequence"
+                // User said "3 victorias seguidas", usually means consecutive races where they won.
+                if (currentStreak > maxStreak) maxStreak = currentStreak;
+            }
+            (stat as any).current_streak = currentStreak;
         }
     }
 

@@ -1,7 +1,11 @@
+'use client'
+
 import { PlayerStats } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import Link from "next/link";
+import { PilotCardDialog } from "./PilotCard";
+import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
 export function PlayerLeaderboard({ stats }: { stats: PlayerStats[] }) {
     return (
@@ -10,48 +14,59 @@ export function PlayerLeaderboard({ stats }: { stats: PlayerStats[] }) {
                 <CardTitle className="text-white">Pilotos</CardTitle>
             </CardHeader>
             <CardContent>
+                <LeaderboardStoryDialog stats={stats} type="pilots" />
                 <div className="overflow-y-auto max-h-[600px]">
                     <Table>
-                        <TableHeader className="bg-neutral-800 sticky top-0 z-10">
+                        <TableHeader>
                             <TableRow className="border-white/10 hover:bg-transparent">
-                                <TableHead className="w-8 text-center text-neutral-400 font-bold text-xs p-1">#</TableHead>
-                                <TableHead className="text-neutral-400 font-bold text-xs p-1">Piloto</TableHead>
-                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-1">Pts</TableHead>
-                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-1">Vic</TableHead>
-                                <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold text-xs">Av</TableHead>
+                                <TableHead className="w-8 text-center text-neutral-400 font-bold text-xs p-2">#</TableHead>
+                                <TableHead className="text-neutral-400 font-bold text-xs p-2">PILOTO</TableHead>
+                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">PTS</TableHead>
+                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">FICHA</TableHead>
+                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">VIC</TableHead>
+                                <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold text-xs p-2">AVG</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {stats.map((s, i) => (
-                                <TableRow key={s.player_id} className="border-white/5 hover:bg-white/5 transition-colors">
-                                    <TableCell className="text-center font-mono font-bold text-neutral-500 text-xs">
+                                <TableRow key={s.player_id} className="border-white/5 hover:bg-white/5 transition-colors group">
+                                    <TableCell className="text-center font-mono font-bold text-neutral-500 text-xs p-2 group-hover:text-white">
                                         {i + 1}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="p-2">
                                         <div className="flex items-center gap-2">
-                                            {/* We need avatar_url here. If it's not in PlayerStats type, we might need to cast or update type. 
-                                                I added it to the scoring logic, let's assume it's passed. 
-                                                Type needs update in database.ts ideally, but I'll cast for now.
-                                            */}
                                             {(s as any).avatar_url ? (
-                                                <img src={(s as any).avatar_url} className="w-5 h-5 rounded-full object-cover hidden sm:block" />
+                                                <img src={(s as any).avatar_url} className="w-6 h-6 rounded-lg object-cover hidden sm:block border border-white/10" />
                                             ) : null}
-                                            <div className="flex flex-col">
-                                                {/* Link to stats */}
-                                                {/* We need global_player_id if we want link. We only have player_id (local). 
-                                                     We'd need to fetch global ID. For now just show Name.
-                                                 */}
-                                                <span className="text-sm font-medium text-white truncate max-w-[80px] sm:max-w-none">{s.player_name}</span>
+                                            <div className="flex flex-col min-w-0">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <span className="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-none uppercase tracking-tight">{s.player_name}</span>
+                                                    {(s as any).current_streak >= 3 && (
+                                                        <div className="flex items-center gap-0.5" title={`${(s as any).current_streak} victorias seguidas`}>
+                                                            <span className="text-orange-500 animate-pulse text-[10px]">🔥</span>
+                                                            <span className="text-yellow-500 text-[10px]">👑</span>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-bold text-white text-sm p-1">
+                                    <TableCell className="text-center font-black text-white text-lg p-2">
                                         {s.total_points}
                                     </TableCell>
-                                    <TableCell className="text-center font-mono text-xs text-neutral-400 p-1">
+                                    <TableCell className="text-center p-2">
+                                        <PilotCardDialog
+                                            // @ts-ignore
+                                            player={{ name: s.player_name, avatar_url: (s as any).avatar_url, number: (s as any).player_number || '?' }}
+                                            // @ts-ignore
+                                            team={{ name: (s as any).team_name || 'SCALEXTRIC', color: (s as any).team_color || '#ffffff' }}
+                                            stats={s}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono text-xs text-neutral-400 p-2">
                                         {(s as any).wins || 0}
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs">
+                                    <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs p-2">
                                         {(s.total_points / ((s as any).races_played || 1)).toFixed(1)}
                                     </TableCell>
                                 </TableRow>
@@ -60,6 +75,6 @@ export function PlayerLeaderboard({ stats }: { stats: PlayerStats[] }) {
                     </Table>
                 </div>
             </CardContent>
-        </Card>
+        </Card >
     )
 }

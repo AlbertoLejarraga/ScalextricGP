@@ -1,6 +1,9 @@
+'use client'
+
 import { RaceParticipant, Team, Player } from "@/types/database"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { ArrowRight, Clock } from 'lucide-react'
+import { Button } from "@/components/ui/button"
 
 // Define enhanced type manually since generated types might be slightly off
 type RaceDetails = {
