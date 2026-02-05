@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { addTeam, addPlayer, startCompetition, getExistingPlayers } from '@/actions/competition'
+import { addTeam, addPlayer, startCompetition, getExistingPlayers, updateTeamColor } from '@/actions/competition'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -30,6 +30,7 @@ export default function SetupPage() {
 
     const [teams, setTeams] = useState<LocalTeam[]>([])
     const [newTeamName, setNewTeamName] = useState('')
+    const [newTeamColor, setNewTeamColor] = useState('#3b82f6')
     const [loading, setLoading] = useState(false)
 
     // Existing Players Cache
@@ -41,9 +42,14 @@ export default function SetupPage() {
 
     const handleAddTeam = async () => {
         if (!newTeamName.trim()) return
-        const t = await addTeam(id, newTeamName, '#3b82f6')
+        const t = await addTeam(id, newTeamName, newTeamColor)
         setTeams([...teams, { id: t.id, name: t.name, color: t.color, players: [] }])
         setNewTeamName('')
+    }
+
+    const handleUpdateColor = async (teamId: string, color: string) => {
+        await updateTeamColor(teamId, color)
+        setTeams(teams.map(t => t.id === teamId ? { ...t, color } : t))
     }
 
     const handleAddPlayer = async (teamId: string, name: string, number: string, avatarUrl?: string) => {
@@ -92,14 +98,22 @@ export default function SetupPage() {
                             <CardTitle className="text-white">Añadir Escudería</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="flex gap-2">
-                                <Input
-                                    value={newTeamName}
-                                    onChange={e => setNewTeamName(e.target.value)}
-                                    placeholder="Nombre Escudería"
-                                    className="bg-neutral-800 border-neutral-700 text-white"
-                                />
-                                <Button onClick={handleAddTeam}>Añadir</Button>
+                            <div className="flex flex-col gap-3">
+                                <div className="flex gap-2">
+                                    <Input
+                                        value={newTeamName}
+                                        onChange={e => setNewTeamName(e.target.value)}
+                                        placeholder="Nombre Escudería"
+                                        className="bg-neutral-800 border-neutral-700 text-white flex-1"
+                                    />
+                                    <input
+                                        type="color"
+                                        value={newTeamColor}
+                                        onChange={e => setNewTeamColor(e.target.value)}
+                                        className="w-10 h-10 rounded border-0 bg-transparent cursor-pointer"
+                                    />
+                                </div>
+                                <Button onClick={handleAddTeam} className="w-full">Añadir</Button>
                             </div>
                         </CardContent>
                     </Card>
@@ -108,7 +122,15 @@ export default function SetupPage() {
                     {teams.map(team => (
                         <Card key={team.id} className="bg-neutral-900 border-neutral-800">
                             <CardHeader className="flex flex-row items-center justify-between pb-2">
-                                <CardTitle className="text-lg font-medium text-white">{team.name}</CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="color"
+                                        value={team.color}
+                                        onChange={e => handleUpdateColor(team.id, e.target.value)}
+                                        className="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer"
+                                    />
+                                    <CardTitle className="text-lg font-medium text-white">{team.name}</CardTitle>
+                                </div>
                                 <span className="text-neutral-500 text-sm">{team.players.length} Pilotos</span>
                             </CardHeader>
                             <CardContent className="space-y-4">

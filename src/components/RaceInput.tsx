@@ -65,56 +65,77 @@ export function RaceInput({
 
     return (
         <Card className="bg-neutral-900 border-neutral-800 mb-8 border-2 border-blue-900/50">
-            <CardHeader>
+            <CardHeader className="border-b border-neutral-800 pb-4">
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle className="text-2xl text-white">Carrera #{raceIndex}</CardTitle>
+                        <CardTitle className="text-2xl text-white font-black tracking-tighter">Carrera #{raceIndex}</CardTitle>
                         <CardDescription className="text-neutral-400">Introduce el orden de llegada</CardDescription>
                     </div>
-                    <div className="px-3 py-1 bg-blue-900/40 text-blue-200 rounded text-sm font-mono border border-blue-800">
-                        EN VIVO
+                    <div className="relative group">
+                        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-cyan-500 rounded blur opacity-25 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-pulse"></div>
+                        <div className="relative px-4 py-1.5 bg-black ring-1 ring-blue-500/50 text-blue-400 rounded text-xs font-black tracking-[0.2em] flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span>
+                            EN VIVO
+                        </div>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="grid gap-4">
+            <CardContent className="pt-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {participants.map((p) => (
-                        <div key={p.id} className="flex items-center justify-between bg-neutral-800/50 p-3 rounded border border-neutral-700">
-                            <div className="flex items-center gap-3 w-1/3">
-                                {/* Avatar */}
+                        <div key={p.id} className="relative group flex flex-col items-center bg-neutral-800/20 p-6 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40">
+                            {/* Avatar / Number Badge */}
+                            <div className="relative mb-4">
                                 {p.player.avatar_url ? (
-                                    <img src={p.player.avatar_url} className="w-10 h-10 rounded-full object-cover border border-neutral-700" />
+                                    <div className="relative w-32 h-32">
+                                        <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-xl group-hover:bg-blue-500/40 transition-all"></div>
+                                        <img
+                                            src={p.player.avatar_url}
+                                            className="relative w-32 h-32 rounded-2xl object-cover border-2 border-neutral-700 shadow-2xl group-hover:border-blue-500/50 transition-all"
+                                            alt={p.player.name}
+                                        />
+                                    </div>
                                 ) : (
-                                    <div className="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center text-sm font-bold text-neutral-400">
+                                    <div className="w-24 h-24 rounded-2xl bg-neutral-800 flex items-center justify-center text-4xl font-black text-white border-2 border-neutral-700 shadow-xl">
                                         {p.player.number}
                                     </div>
                                 )}
-                                <div className="flex flex-col">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.team.color }}></div>
-                                        {p.player.global_player_id ? (
-                                            <Link href={`/stats/${p.player.global_player_id}`} className="font-medium text-lg text-white hover:underline hover:text-blue-400 transition-colors" target="_blank">
-                                                {p.player.name}
-                                            </Link>
-                                        ) : (
-                                            <span className="font-medium text-lg">{p.player.name}</span>
-                                        )}
-                                    </div>
-                                    <span className="text-xs text-neutral-500">{p.team.name}</span>
+                                <div
+                                    className="absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold text-white"
+                                    style={{ backgroundColor: p.team.color }}
+                                >
+                                    {p.player.number}
                                 </div>
                             </div>
 
+                            {/* Driver Info */}
+                            <div className="text-center mb-6 w-full">
+                                <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 truncate px-2">{p.team.name}</div>
+                                {p.player.global_player_id ? (
+                                    <Link
+                                        href={`/stats/${p.player.global_player_id}`}
+                                        className="text-xl font-bold text-white hover:text-blue-400 transition-colors tracking-tight"
+                                        target="_blank"
+                                    >
+                                        {p.player.name.toUpperCase()}
+                                    </Link>
+                                ) : (
+                                    <span className="text-xl font-bold text-white tracking-tight">{p.player.name.toUpperCase()}</span>
+                                )}
+                            </div>
+
+                            {/* Rank Selection */}
                             <Select
                                 value={ranks[p.player.id] || ''}
                                 onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
                             >
-                                <SelectTrigger className="w-[100px] bg-neutral-900 border-neutral-600 text-white">
-                                    <SelectValue placeholder="Pos" />
+                                <SelectTrigger className="w-full bg-black/40 border-neutral-700 text-white h-11 font-bold">
+                                    <SelectValue placeholder="POSICIÓN" />
                                 </SelectTrigger>
-                                <SelectContent className="bg-neutral-800 border-neutral-700 text-white">
+                                <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
                                     {availableRanks.map(r => (
-                                        <SelectItem key={r} value={r} className="focus:bg-neutral-700 focus:text-white">
-                                            {r}{r === '1' ? 'st' : r === '2' ? 'nd' : r === '3' ? 'rd' : 'th'}
+                                        <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-3 font-bold">
+                                            {r}{r === '1' ? 'º' : r === '2' ? 'º' : r === '3' ? 'º' : 'º'} LUGAR
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -124,11 +145,11 @@ export function RaceInput({
                 </div>
 
                 <Button
-                    className="w-full h-12 text-lg font-bold bg-blue-600 hover:bg-blue-500 mt-4"
+                    className="w-full h-14 text-xl font-black bg-blue-600 hover:bg-blue-500 mt-8 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all"
                     onClick={handleSubmit}
                     disabled={submitting}
                 >
-                    {submitting ? 'Guardando...' : 'Confirmar Resultados'}
+                    {submitting ? 'GUARDANDO...' : 'CONFIRMAR RESULTADOS'}
                 </Button>
             </CardContent>
         </Card>

@@ -73,6 +73,19 @@ export async function addTeam(competitionId: string, name: string, color: string
     return data
 }
 
+export async function updateTeamColor(teamId: string, color: string) {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+        .from('teams')
+        .update({ color })
+        .eq('id', teamId)
+        .select()
+        .single()
+
+    if (error) throw new Error(error.message)
+    return data
+}
+
 export async function addPlayer(teamId: string, name: string, number: string, avatarUrl?: string) {
     const supabase = await createClient()
 

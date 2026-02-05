@@ -25,30 +25,40 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
 
             {
                 nextOne && (
-                    <Card className="border-l-4 border-l-blue-500 shadow-lg bg-neutral-900 border-neutral-800">
-                        <CardHeader className="py-3 pb-2">
-                            <div className="flex justify-between items-center">
-                                <CardTitle className="text-sm tracking-wider font-bold flex items-center gap-2 text-blue-400">
-                                    <Clock className="w-4 h-4" />
-                                    A CONTINUACIÓN (Carrera #{nextOne.order_index})
-                                </CardTitle>
-                            </div>
+                    <Card className="border-l-4 border-l-blue-500 shadow-xl bg-neutral-900 border-neutral-800 overflow-hidden">
+                        <CardHeader className="py-2.5 pb-2 bg-blue-500/5">
+                            <CardTitle className="text-[10px] tracking-[0.2em] font-black flex items-center gap-2 text-blue-400 uppercase">
+                                <Clock className="w-3 h-3" />
+                                A Continuación • Carrera #{nextOne.order_index}
+                            </CardTitle>
                         </CardHeader>
-                        <CardContent className="py-3 pt-0">
-                            <div className="flex flex-col gap-2 mt-2">
+                        <CardContent className="py-4">
+                            <div className="flex justify-between items-center gap-2">
                                 {nextOne.race_participants.map(p => (
-                                    <div key={p.id} className="flex items-center gap-3 bg-white/5 p-2 rounded-lg border border-white/5">
-                                        <div className="relative w-8 h-8 flex-shrink-0">
+                                    <div key={p.id} className="flex flex-col items-center flex-1 min-w-0">
+                                        <div className="relative mb-2">
                                             {p.player.avatar_url ? (
-                                                <img src={p.player.avatar_url} className="w-full h-full rounded-full object-cover border border-neutral-600" />
+                                                <div className="relative">
+                                                    <div className="absolute inset-0 bg-blue-500/10 rounded-full blur-md"></div>
+                                                    <img
+                                                        src={p.player.avatar_url}
+                                                        className="relative w-16 h-16 rounded-xl object-cover border border-neutral-700 shadow-lg"
+                                                        alt={p.player.name}
+                                                    />
+                                                </div>
                                             ) : (
-                                                <div className="w-full h-full rounded-full bg-neutral-800 flex items-center justify-center text-xs font-bold">{p.player.number}</div>
+                                                <div className="w-16 h-16 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xl font-black text-neutral-500">
+                                                    {p.player.number}
+                                                </div>
                                             )}
-                                            <div className="absolute -bottom-1 -right-1 w-3 h-3 rounded-full border border-neutral-900" style={{ backgroundColor: p.team.color }}></div>
+                                            <div
+                                                className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-neutral-900 shadow-md"
+                                                style={{ backgroundColor: p.team.color }}
+                                            ></div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <div className="font-medium text-sm text-neutral-200 truncate">{p.player.name}</div>
-                                            <div className="text-[10px] text-neutral-500 uppercase tracking-wider truncate">{p.team.name}</div>
+                                        <div className="text-center w-full">
+                                            <div className="font-black text-[11px] text-white truncate uppercase tracking-tight">{p.player.name}</div>
+                                            <div className="text-[8px] text-neutral-500 font-bold truncate uppercase tracking-widest">{p.team.name}</div>
                                         </div>
                                     </div>
                                 ))}
