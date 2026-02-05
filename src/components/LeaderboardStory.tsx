@@ -10,9 +10,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 interface LeaderboardStoryProps {
     stats: any[];
     type: 'pilots' | 'teams';
+    competitionName?: string;
+    competitionDate?: string;
 }
 
-export function LeaderboardStory({ stats, type }: LeaderboardStoryProps) {
+export function LeaderboardStory({ stats, type, competitionName, competitionDate }: LeaderboardStoryProps) {
     const cardRef = useRef<HTMLDivElement>(null)
 
     const handleDownload = async () => {
@@ -111,23 +113,26 @@ export function LeaderboardStory({ stats, type }: LeaderboardStoryProps) {
                 </div>
 
                 {/* Footer */}
-                <div className="mt-8 z-10 w-full text-center pb-4 opacity-10">
-                    <p className="text-[16px] font-black tracking-[0.5em] text-white uppercase">Scalextric GP</p>
+                <div className="mt-8 z-10 w-full text-center pb-4 opacity-20 flex flex-col items-center">
+                    <p className="text-[14px] font-black tracking-[0.3em] text-white uppercase">{competitionName || 'Scalextric GP'}</p>
+                    <p className="text-[10px] font-bold tracking-[0.2em] text-white/60 uppercase mt-0.5">{competitionDate}</p>
                 </div>
             </div>
 
             {/* Actions */}
-            <Button
-                onClick={handleDownload}
-                className="bg-blue-600 hover:bg-blue-500 text-white font-bold gap-2 rounded-full px-8 h-12 shadow-xl shadow-blue-500/20"
-            >
-                <Download className="w-5 h-5" /> DESCARGAR STORY
-            </Button>
+            <div className="flex gap-2">
+                <Button
+                    onClick={handleDownload}
+                    className="bg-blue-600 hover:bg-blue-500 text-white font-bold gap-2 rounded-full px-8 h-12 shadow-xl shadow-blue-500/20"
+                >
+                    <Download className="w-5 h-5" /> DESCARGAR STORY
+                </Button>
+            </div>
         </div>
     )
 }
 
-export function LeaderboardStoryDialog({ stats, type }: LeaderboardStoryProps) {
+export function LeaderboardStoryDialog({ stats, type, competitionName, competitionDate }: LeaderboardStoryProps) {
     return (
         <Dialog>
             <DialogTrigger asChild>
@@ -141,7 +146,12 @@ export function LeaderboardStoryDialog({ stats, type }: LeaderboardStoryProps) {
                 <DialogHeader>
                     <DialogTitle className="hidden">Story del Leaderboard</DialogTitle>
                 </DialogHeader>
-                <LeaderboardStory stats={stats} type={type} />
+                <LeaderboardStory
+                    stats={stats}
+                    type={type}
+                    competitionName={competitionName}
+                    competitionDate={competitionDate}
+                />
             </DialogContent>
         </Dialog>
     )

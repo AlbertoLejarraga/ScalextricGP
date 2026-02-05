@@ -15,6 +15,9 @@ import { Trophy, Users } from "lucide-react";
 async function getCompetitionState(id: string) {
     const supabase = await createClient();
 
+    // 0. Competition
+    const { data: competition } = await supabase.from('competitions').select('*').eq('id', id).single();
+
     // 1. Teams
     const { data: teams } = await supabase.from('teams').select('*').eq('competition_id', id);
 
@@ -33,6 +36,7 @@ async function getCompetitionState(id: string) {
     const { data: races } = await supabase.from('races').select('*').eq('competition_id', id).order('order_index');
 
     return {
+        competition: competition || null,
         teams: teams || [],
         participants: participants || [],
         races: races || []
@@ -45,7 +49,9 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
     const nextRaces = await getNextRaces(id);
 
-    const { teams, participants, races } = await getCompetitionState(id);
+    const { competition, teams, participants, races } = await getCompetitionState(id);
+    const compName = competition?.name || 'Scalextric GP';
+    const compDate = competition ? new Date(competition.created_at).toLocaleDateString() : '';
 
     // Calc Standings
     const teamStandings = calculateTeamStandings(teams, participants as any);
@@ -82,7 +88,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             <h2 className="text-sm font-bold flex items-center gap-2 text-blue-400 uppercase tracking-wider">
                                 <Trophy className="w-4 h-4" /> Escuderías
                             </h2>
-                            <Leaderboard stats={teamStandings} />
+                            <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
                         </div>
 
                         {/* UP NEXT - Moved to Left Column */}
@@ -135,7 +141,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             <h2 className="text-sm font-bold flex items-center gap-2 text-purple-400 uppercase tracking-wider">
                                 <Users className="w-4 h-4" /> Pilotos
                             </h2>
-                            <PlayerLeaderboard stats={playerStandings} />
+                            <PlayerLeaderboard stats={playerStandings} competitionName={compName} competitionDate={compDate} />
                         </div>
                     </div>
                 </div>

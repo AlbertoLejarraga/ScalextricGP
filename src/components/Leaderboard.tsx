@@ -3,14 +3,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
-export function Leaderboard({ stats }: { stats: TeamStats[] }) {
+export function Leaderboard({ stats, competitionName, competitionDate }: { stats: TeamStats[], competitionName?: string, competitionDate?: string }) {
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader>
                 <CardTitle className="text-white">Clasificación en Vivo</CardTitle>
             </CardHeader>
             <CardContent>
-                <LeaderboardStoryDialog stats={stats as any} type="teams" />
+                <LeaderboardStoryDialog stats={stats as any} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
                 <Table>
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">

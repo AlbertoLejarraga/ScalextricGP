@@ -7,14 +7,14 @@ import Link from "next/link";
 import { PilotCardDialog } from "./PilotCard";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
-export function PlayerLeaderboard({ stats }: { stats: PlayerStats[] }) {
+export function PlayerLeaderboard({ stats, competitionName, competitionDate }: { stats: PlayerStats[], competitionName?: string, competitionDate?: string }) {
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader>
                 <CardTitle className="text-white">Pilotos</CardTitle>
             </CardHeader>
             <CardContent>
-                <LeaderboardStoryDialog stats={stats} type="pilots" />
+                <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />
                 <div className="overflow-y-auto max-h-[600px]">
                     <Table>
                         <TableHeader>
