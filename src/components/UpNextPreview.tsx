@@ -75,8 +75,8 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                                             ></div>
                                         </div>
                                         <div className="text-center w-full">
-                                            <div className="font-black text-[11px] text-white truncate uppercase tracking-tight">{p.player.name}</div>
-                                            <div className="text-[8px] text-neutral-500 font-bold truncate uppercase tracking-widest">{p.team.name}</div>
+                                            <div className="font-black text-[12px] text-white truncate uppercase tracking-tight">{p.player.name}</div>
+                                            <div className="text-[11px] text-neutral-500 font-bold truncate uppercase tracking-widest">{p.team.name}</div>
                                         </div>
                                     </div>
                                 ))}
