@@ -54,6 +54,7 @@ export interface RaceParticipant {
     lane?: number
     result_rank?: number | null // 1st, 2nd, etc.
     result_points?: number | null
+    extra_point?: boolean
 }
 
 // Composite types for UI

@@ -4,6 +4,7 @@ import { RaceParticipant, Team, Player } from "@/types/database"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { ArrowRight, Clock } from 'lucide-react'
 import { Button } from "@/components/ui/button"
+import { useUIStore } from "@/store/ui-store"
 
 // Define enhanced type manually since generated types might be slightly off
 type RaceDetails = {
@@ -13,10 +14,18 @@ type RaceDetails = {
 }
 
 export function UpNextPreview({ races }: { races: RaceDetails[] }) {
+    const { raceDuration } = useUIStore()
     if (!races || races.length === 0) return null
 
     const nextOne = races[0]
     const later = races.slice(1) // Up to 2 more?
+
+    const getEstimatedTime = (index: number) => {
+        const now = new Date()
+        const totalMinutes = (index + 1) * raceDuration
+        const est = new Date(now.getTime() + totalMinutes * 60000)
+        return est.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }
 
     return (
         <div className="space-y-4">
@@ -30,11 +39,17 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                 nextOne && (
                     <Card className="border-l-4 border-l-blue-500 shadow-xl bg-neutral-900 border-neutral-800 overflow-hidden">
                         <CardHeader className="py-2.5 pb-2 bg-blue-500/5">
-                            <CardTitle className="text-[10px] tracking-[0.2em] font-black flex items-center gap-2 text-blue-400 uppercase">
-                                <Clock className="w-3 h-3" />
-                                A Continuación • Carrera #{nextOne.order_index}
+                            <CardTitle className="text-[10px] tracking-[0.2em] font-black flex justify-between items-center text-blue-400 uppercase">
+                                <div className="flex items-center gap-2">
+                                    <Clock className="w-3 h-3" />
+                                    A Continuación • Carrera #{nextOne.order_index}
+                                </div>
+                                <div className="text-neutral-500 font-mono text-[12px] bg-white/5 px-2 py-0.5 rounded">
+                                    EST. {getEstimatedTime(0)}
+                                </div>
                             </CardTitle>
                         </CardHeader>
+                        {/* ... rest of the featured card ... */}
                         <CardContent className="py-4">
                             <div className="flex justify-between items-center gap-2">
                                 {nextOne.race_participants.map(p => (
@@ -77,8 +92,8 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                     <div className="space-y-2">
                         <h4 className="text-xs font-bold text-neutral-500 uppercase tracking-wider mt-4">En Cola</h4>
                         <div className="max-h-[400px] overflow-y-auto pr-2 space-y-2 custom-scrollbar">
-                            {later.map((race) => (
-                                <div key={race.id} className="bg-neutral-900/40 p-3 rounded border border-white/5 flex items-center gap-4 text-sm">
+                            {later.map((race, idx) => (
+                                <div key={race.id} className="bg-neutral-900/40 p-3 rounded border border-white/5 flex items-center gap-4 text-sm group">
                                     <span className="text-neutral-500 font-mono text-xs font-bold w-6">#{race.order_index}</span>
                                     <div className="flex flex-wrap gap-2 items-center flex-1">
                                         {race.race_participants.map((p, i) => (
@@ -88,6 +103,9 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                                                 {i < race.race_participants.length - 1 && <span className="text-neutral-600">vs</span>}
                                             </div>
                                         ))}
+                                    </div>
+                                    <div className="text-[12px] font-mono font-bold text-neutral-600 group-hover:text-blue-500/50 transition-colors">
+                                        {getEstimatedTime(idx + 1)}
                                     </div>
                                 </div>
                             ))}

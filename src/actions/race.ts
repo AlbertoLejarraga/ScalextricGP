@@ -33,32 +33,54 @@ export async function getNextRaces(competitionId: string) {
 }
 
 
-export async function submitRaceResult(raceId: string, positions: { playerId: string, rank: number }[]) {
-    // positions: [{playerId: '...', rank: 1}, ...]
+export async function submitRaceResult(raceId: string, positions: { playerId: string, rank: number, extraPoint: boolean }[]) {
+    // positions: [{playerId: '...', rank: 1, extraPoint: false}, ...]
     const supabase = await createClient()
+
+    // 1. Check if race is already finished (Idempotency)
+    const { data: race, error: checkError } = await supabase
+        .from('races')
+        .select('status')
+        .eq('id', raceId)
+        .single()
+
+    if (checkError) throw new Error('Failed to verify race status')
+    if (race?.status === 'finished') {
+        throw new Error('Esta carrera ya ha sido confirmada previamente.')
+    }
 
     const totalPlayers = positions.length
 
-    // 1. Update each participant
+    // 2. Update each participant
     for (const pos of positions) {
         const points = calculatePoints(pos.rank, totalPlayers)
 
         const { error } = await supabase
             .from('race_participants')
-            .update({ result_rank: pos.rank, result_points: points })
+            .update({
+                result_rank: pos.rank,
+                result_points: points,
+                extra_point: pos.extraPoint
+            })
             .eq('race_id', raceId)
             .eq('player_id', pos.playerId)
 
         if (error) throw new Error('Failed to update result for player ' + pos.playerId)
     }
 
-    // 2. Mark race as finished
-    const { error: rErr } = await supabase
+    // 3. Mark race as finished (Atomic-ish)
+    // We use a conditional update to ensure it's still pending when we finish it
+    const { data: updateData, error: rErr } = await supabase
         .from('races')
         .update({ status: 'finished' })
         .eq('id', raceId)
+        .eq('status', 'pending')
+        .select()
 
     if (rErr) throw new Error('Failed to close race')
+    if (!updateData || updateData.length === 0) {
+        throw new Error('La carrera ya fue finalizada por otro usuario.')
+    }
 
     revalidatePath('/competition/[id]') // Ideally dynamic
     return { success: true }
@@ -82,7 +104,7 @@ export async function undoLastRace(competitionId: string) {
     // Reset participants
     const { error: pErr } = await supabase
         .from('race_participants')
-        .update({ result_rank: null, result_points: null })
+        .update({ result_rank: null, result_points: null, extra_point: false })
         .eq('race_id', lastRace.id)
 
     if (pErr) throw new Error('Failed to reset participants')

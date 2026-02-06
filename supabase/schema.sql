@@ -49,6 +49,7 @@ create table race_participants (
   lane int, -- Optional: assigned lane
   result_rank int, -- 1 (1st), 2 (2nd), etc. NULL if not run.
   result_points int, -- Configured points. NULL if not run.
+  extra_point boolean default false,
   unique(race_id, team_id), -- One player per team per race
   unique(race_id, player_id) -- Player can't double entry
 );

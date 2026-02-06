@@ -15,6 +15,13 @@ export async function updateGlobalPlayerAvatar(playerId: string, avatarUrl: stri
         throw new Error(error.message)
     }
 
+    // 2. Update existing competition players to sync avatar
+    await supabase
+        .from('players')
+        .update({ avatar_url: avatarUrl })
+        .eq('global_player_id', playerId)
+
     revalidatePath('/stats')
     revalidatePath(`/stats/${playerId}`)
+    revalidatePath('/') // Revalidate home for any live views
 }

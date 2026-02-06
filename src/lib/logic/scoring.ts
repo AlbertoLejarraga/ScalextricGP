@@ -51,6 +51,7 @@ export function calculateTeamStandings(
         const stat = statsMap.get(part.team_id);
         if (stat) {
             stat.total_points += part.result_points;
+            if (part.extra_point) stat.total_points += 1;
             if (part.result_rank === 1) stat.wins++;
             if (part.result_rank === 2) stat.seconds++;
             if (part.result_rank === 3) stat.thirds++;
@@ -109,6 +110,7 @@ export function calculatePlayerStandings(
         if (part.result_rank && part.result_points !== null && part.result_points !== undefined) {
             stat!.races_played++;
             stat!.total_points += part.result_points;
+            if (part.extra_point) stat!.total_points += 1;
 
             // Best Rank (lower is better, ignoring null/0)
             if (part.result_rank > 0) {

@@ -23,12 +23,14 @@ export function RaceInput({
 }) {
     // State: map of playerId -> Rank (number)
     const [ranks, setRanks] = useState<Record<string, string>>({})
+    const [extraPoints, setExtraPoints] = useState<Record<string, boolean>>({})
     const [submitting, setSubmitting] = useState(false)
 
     // BUG FIX: Reset state when race changes
     useEffect(() => {
         setSubmitting(false)
         setRanks({})
+        setExtraPoints({})
     }, [raceId])
 
     // Derived: available ranks
@@ -41,7 +43,8 @@ export function RaceInput({
             // Convert to format
             const payload = Object.entries(ranks).map(([pid, r]) => ({
                 playerId: pid,
-                rank: parseInt(r)
+                rank: parseInt(r),
+                extraPoint: !!extraPoints[pid]
             }))
 
             if (payload.length !== totalPlayers) {
@@ -136,22 +139,37 @@ export function RaceInput({
                                     </div>
                                 </div>
 
-                                {/* Rank Selection */}
-                                <Select
-                                    value={ranks[p.player.id] || ''}
-                                    onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
-                                >
-                                    <SelectTrigger className="w-full bg-black/40 border-neutral-700 text-white h-11 font-bold">
-                                        <SelectValue placeholder="POSICIÓN" />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
-                                        {availableRanks.map(r => (
-                                            <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-3 font-bold">
-                                                {r}{r === '1' ? 'º' : r === '2' ? 'º' : r === '3' ? 'º' : 'º'} LUGAR
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                {/* Rank Selection & Extra Point */}
+                                <div className="flex items-center gap-2 w-full mt-auto">
+                                    <div className="flex-1">
+                                        <Select
+                                            value={ranks[p.player.id] || ''}
+                                            onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
+                                        >
+                                            <SelectTrigger className="w-full bg-black/40 border-neutral-700 text-white h-10 font-bold text-xs">
+                                                <SelectValue placeholder="POSICIÓN" />
+                                            </SelectTrigger>
+                                            <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
+                                                {availableRanks.map(r => (
+                                                    <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-2 font-bold text-xs">
+                                                        {r}º LUGAR
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div
+                                        className={`flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer select-none min-w-[65px] h-10 ${extraPoints[p.player.id]
+                                            ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-500'
+                                            : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
+                                            }`}
+                                        onClick={() => setExtraPoints(prev => ({ ...prev, [p.player.id]: !prev[p.player.id] }))}
+                                    >
+                                        <span className="text-[8px] font-black uppercase leading-none mb-0.5">Punto</span>
+                                        <span className="text-[10px] font-black uppercase leading-none">Extra</span>
+                                    </div>
+                                </div>
                             </div>
                         );
                     })}
