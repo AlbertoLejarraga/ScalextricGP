@@ -39,7 +39,7 @@ export function CurrentPilotStats({ participants, allPlayerStats }: CurrentPilot
                 </CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                     {participants.map((p) => {
                         const stats = allPlayerStats.find((s: any) => s.player_id === p.player_id) || { total_points: 0, wins: 0 };
                         return (

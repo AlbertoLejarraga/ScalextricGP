@@ -33,8 +33,8 @@ export async function getNextRaces(competitionId: string) {
 }
 
 
-export async function submitRaceResult(raceId: string, positions: { playerId: string, rank: number, extraPoint: boolean }[]) {
-    // positions: [{playerId: '...', rank: 1, extraPoint: false}, ...]
+export async function submitRaceResult(raceId: string, positions: { playerId: string, rank: number, extraPoint: boolean, fastestLap?: boolean }[]) {
+    // positions: [{playerId: '...', rank: 1, extraPoint: false, fastestLap: true}, ...]
     const supabase = await createClient()
 
     // 1. Check if race is already finished (Idempotency)
@@ -53,7 +53,10 @@ export async function submitRaceResult(raceId: string, positions: { playerId: st
 
     // 2. Update each participant
     for (const pos of positions) {
-        const points = calculatePoints(pos.rank, totalPlayers)
+        let points = calculatePoints(pos.rank, totalPlayers)
+        if (pos.fastestLap) {
+            points += 3
+        }
 
         const { error } = await supabase
             .from('race_participants')
