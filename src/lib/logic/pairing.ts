@@ -253,69 +253,64 @@ function solveBestEffort(numTeams: number, playersPerTeam: number): Schedule {
 
 /**
  * OPTIMIZER: Max Rest Heuristic
- * Reorders the schedule to maximize rest time between races for all players.
+ * Reorders the schedule to maximize rest time between races for all players,
+ * and evenly distribute the inevitable consecutive races among all players.
  */
-function optimizeScheduleOrder(schedule: Schedule, numTeams: number, playersPerTeam: number): Schedule {
+export function optimizeScheduleOrder(schedule: Schedule, numTeams: number, playersPerTeam: number): Schedule {
     if (schedule.length === 0) return [];
 
     const orderedSchedule: Schedule = [];
     const remaining = [...schedule]; // Copy to mutate
     const lastRacedAt = new Int32Array(numTeams * playersPerTeam).fill(-1); // -1 means never played
-
-    // Helper: Calculate "Cost" of running a race next.
-    // Cost = Recency of players. We want to MINIMIZE recency (Maximize time since last played).
-    // Or simpler: Score = Sum(CurrentIndex - LastRacedAt). Maximize Score.
-    // If LastRacedAt is -1, treat as huge number (very rested).
-
-    // Actually, critical constraint is "Consecutive".
-    // Cost function:
-    // If any player just played (currentIndex - last = 1), Cost = Infinity (penalty).
-    // Otherwise, prefer players who haven't played in a while.
+    const racesPlayed = new Int32Array(numTeams * playersPerTeam).fill(0);
+    const consecutiveCount = new Int32Array(numTeams * playersPerTeam).fill(0);
 
     let raceIndex = 0;
 
-    // Pick first race: Arbitrary or one with "simplest" players? 
-    // Usually just pick one available.
     while (remaining.length > 0) {
         let bestRaceIdx = -1;
-        let bestScore = -Infinity;
+        let bestCost = Infinity;
+
+        // Ideal races played by this point in the tournament
+        const idealRaces = (raceIndex + 1) / playersPerTeam;
 
         for (let i = 0; i < remaining.length; i++) {
             const race = remaining[i];
+            let cost = 0;
             let minRest = Infinity;
-            let totalRest = 0;
 
             for (let t = 0; t < numTeams; t++) {
                 const p = race[t];
                 const globalPIdx = t * playersPerTeam + p;
                 const last = lastRacedAt[globalPIdx];
+                const played = racesPlayed[globalPIdx];
+                const cons = consecutiveCount[globalPIdx];
 
-                let dist = (last === -1) ? 1000 : (raceIndex - last);
+                let dist = (last === -1) ? (playersPerTeam * 2) : (raceIndex - last);
                 if (dist < minRest) minRest = dist;
-                totalRest += dist;
+
+                // Penalize deviation from ideal progress.
+                cost += Math.pow((played + 1) - idealRaces, 2) * 10000;
+
+                // Rest penalty
+                cost += 1000 / dist;
+
+                // Explícit consecutive penalty
+                if (dist === 1) {
+                    if (cons >= 2) {
+                        cost += 50000000; // Unacceptable to run 3 in a row
+                    } else if (cons >= 1) {
+                        cost += 1000000; // Very bad to run 2 in a row
+                    }
+                } else if (dist === 2) {
+                    cost += 50000; // Moderate penalty for just 1 race rest
+                }
             }
 
-            // Heuristic matches user request: "Gradual".
-            // Avoid rest=1 (consecutive).
-            // Preference: Maximize MinRest first, then TotalRest.
-
-            // Score formula:
-            // 1. Penalty for consecutive: if minRest == 1, score -= 100000.
-            // 2. Bonus for long rest: score += minRest * 100 + totalRest.
-
-            let score = (minRest * 1000) + totalRest;
-            if (minRest === 1) score -= 1000000;
-
-            if (score > bestScore) {
-                bestScore = score;
+            if (cost < bestCost) {
+                bestCost = cost;
                 bestRaceIdx = i;
             }
-        }
-
-        // Apply best race
-        if (bestRaceIdx === -1) {
-            // Should not happen if list not empty, but fallback
-            bestRaceIdx = 0;
         }
 
         const chosenRace = remaining[bestRaceIdx];
@@ -324,7 +319,16 @@ function optimizeScheduleOrder(schedule: Schedule, numTeams: number, playersPerT
         for (let t = 0; t < numTeams; t++) {
             const p = chosenRace[t];
             const globalPIdx = t * playersPerTeam + p;
+            const last = lastRacedAt[globalPIdx];
+            
+            if (raceIndex - last === 1) {
+                consecutiveCount[globalPIdx]++;
+            } else {
+                consecutiveCount[globalPIdx] = 1;
+            }
+
             lastRacedAt[globalPIdx] = raceIndex;
+            racesPlayed[globalPIdx]++;
         }
 
         orderedSchedule.push(chosenRace);

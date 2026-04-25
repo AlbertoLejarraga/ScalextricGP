@@ -99,7 +99,7 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                                         {race.race_participants.map((p, i) => (
                                             <div key={p.id} className="flex items-center gap-1.5">
                                                 <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: p.team.color }}></div>
-                                                <span className="text-neutral-300">{p.player.name}</span>
+                                                <span className="text-neutral-300">{p.player.name.toUpperCase()}</span>
                                                 {i < race.race_participants.length - 1 && <span className="text-neutral-600">vs</span>}
                                             </div>
                                         ))}

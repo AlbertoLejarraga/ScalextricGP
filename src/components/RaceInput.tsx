@@ -10,6 +10,19 @@ import Link from 'next/link'
 
 type ParticipantWithDetails = RaceParticipant & { player: Player; team: Team }
 
+function getContrastYIQ(hexcolor: string) {
+    if (!hexcolor) return 'text-white';
+    hexcolor = hexcolor.replace("#", "");
+    if (hexcolor.length === 3) {
+        hexcolor = hexcolor.split('').map(c => c + c).join('');
+    }
+    const r = parseInt(hexcolor.substr(0, 2), 16);
+    const g = parseInt(hexcolor.substr(2, 2), 16);
+    const b = parseInt(hexcolor.substr(4, 2), 16);
+    const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+    return (yiq >= 128) ? 'text-black' : 'text-white';
+}
+
 export function RaceInput({
     raceId,
     participants,
@@ -122,7 +135,7 @@ export function RaceInput({
                                         </div>
                                     )}
                                     <div
-                                        className="absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold text-white"
+                                        className={`absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold ${getContrastYIQ(p.team.color)}`}
                                         style={{ backgroundColor: p.team.color }}
                                     >
                                         {p.player.number}
@@ -136,19 +149,19 @@ export function RaceInput({
                                 </div>
 
                                 {/* Driver Info */}
-                                <div className="text-center mb-6 w-full px-2">
-                                    <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 truncate">{p.team.name}</div>
+                                <div className="text-center mb-1 w-full px-2">
+                                    <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">{p.team.name}</div>
                                     <div className="flex items-center justify-center gap-2">
                                         {p.player.global_player_id ? (
                                             <Link
                                                 href={`/stats/${p.player.global_player_id}`}
-                                                className="text-l font-bold text-white hover:text-blue-400 transition-colors tracking-tight truncate"
+                                                className="text-lg font-bold text-white hover:text-blue-400 transition-colors tracking-tight break-words leading-tight"
                                                 target="_blank"
                                             >
                                                 {p.player.name.toUpperCase()}
                                             </Link>
                                         ) : (
-                                            <span className="text-xl font-bold text-white tracking-tight truncate">{p.player.name.toUpperCase()}</span>
+                                            <span className="text-xl font-bold text-white tracking-tight break-words leading-tight">{p.player.name.toUpperCase()}</span>
                                         )}
                                     </div>
                                 </div>

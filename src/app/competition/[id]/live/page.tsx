@@ -7,6 +7,8 @@ import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
 import { UpNextPreview } from "@/components/UpNextPreview";
 import { CurrentPilotStats } from "@/components/CurrentPilotStats";
 import { UndoButton } from "@/components/UndoButton";
+import { ReorganizeButton } from "@/components/ReorganizeButton";
+import { AddRoundButton } from "@/components/AddRoundButton";
 import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,6 +61,9 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
     const isFinished = nextRaces.length === 0 && participants.length > 0;
     const currentRace = nextRaces[0];
+    
+    // Check if tournament has started (any race finished)
+    const hasStarted = races.some((r: any) => r.status === 'finished');
 
     // Winner Data
     const winnerTeam = teamStandings.length > 0 ? teamStandings[0] : null;
@@ -76,6 +81,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         <QRToggle />
                     </div>
                     <div className="flex items-center gap-4">
+                        <ReorganizeButton competitionId={id} disabled={hasStarted} />
                         <UndoButton competitionId={id} disabled={participants.length === 0} />
                     </div>
                 </div>
@@ -98,6 +104,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             ) : (
                                 <div className="text-xs text-neutral-600 italic pl-6 pt-4">No hay más carreras en cola</div>
                             )}
+                            <AddRoundButton competitionId={id} />
                         </div>
                     </div>
 

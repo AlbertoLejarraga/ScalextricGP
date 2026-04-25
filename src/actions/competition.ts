@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase'
-import { generateSchedule } from '@/lib/logic/pairing'
+import { generateSchedule, optimizeScheduleOrder, Schedule } from '@/lib/logic/pairing'
 import { revalidatePath } from 'next/cache'
 
 // Returns unique team names from previous competitions to allow reuse
@@ -245,4 +245,197 @@ export async function startCompetition(competitionId: string) {
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true, warning: type === 'best-effort' ? 'Imperfect Schedule' : null }
+}
+
+export async function reorganizePendingRaces(competitionId: string) {
+    const supabase = await createClient()
+
+    // 1. Get all races
+    const { data: races, error: rErr } = await supabase
+        .from('races')
+        .select('*')
+        .eq('competition_id', competitionId)
+        .order('order_index')
+
+    if (rErr || !races) throw new Error('Failed to fetch races')
+
+    // Check if any race is finished
+    if (races.some(r => r.status === 'finished')) {
+        throw new Error('No se pueden reorganizar las carreras si ya ha comenzado el torneo.')
+    }
+
+    // 2. Get all participants
+    const { data: participants, error: pErr } = await supabase
+        .from('race_participants')
+        .select('race_id, team_id, player_id')
+        .in('race_id', races.map(r => r.id))
+
+    if (pErr || !participants) throw new Error('Failed to fetch participants')
+
+    // 3. Get teams to map indices
+    const { data: teams, error: tErr } = await supabase
+        .from('teams')
+        .select('id, players(id)')
+        .eq('competition_id', competitionId)
+    
+    if (tErr || !teams) throw new Error('Failed to fetch teams')
+    
+    // Sort teams and players exactly as in startCompetition
+    teams.sort((a, b) => a.id.localeCompare(b.id))
+    teams.forEach(t => {
+        // @ts-ignore
+        t.players.sort((a, b) => a.id.localeCompare(b.id))
+    })
+
+    const numTeams = teams.length
+    // @ts-ignore
+    const playersPerTeam = teams[0].players.length
+
+    // Map player_id -> index
+    const playerIndices = new Map<string, number>()
+    const teamIndices = new Map<string, number>()
+    teams.forEach((t, tIdx) => {
+        teamIndices.set(t.id, tIdx)
+        // @ts-ignore
+        t.players.forEach((p, pIdx) => {
+            playerIndices.set(p.id, pIdx)
+        })
+    })
+
+    // 4. Construct Schedule
+    const schedule: Schedule = races.map(r => {
+        const raceParts = participants.filter(p => p.race_id === r.id)
+        const currentRace: number[] = new Array(numTeams).fill(-1)
+        raceParts.forEach(p => {
+            const tIdx = teamIndices.get(p.team_id)!
+            const pIdx = playerIndices.get(p.player_id)!
+            currentRace[tIdx] = pIdx
+        })
+        return currentRace
+    })
+
+    // 5. Run Optimizer
+    const newSchedule = optimizeScheduleOrder(schedule, numTeams, playersPerTeam)
+
+    // 6. Map back to race IDs
+    const raceKey = (r: number[]) => r.join(',')
+    const raceIdMap = new Map<string, string[]>()
+    
+    races.forEach((r, idx) => {
+        const key = raceKey(schedule[idx])
+        if (!raceIdMap.has(key)) raceIdMap.set(key, [])
+        raceIdMap.get(key)!.push(r.id)
+    })
+
+    const newOrderIds: string[] = []
+    newSchedule.forEach(newRace => {
+        const key = raceKey(newRace)
+        const ids = raceIdMap.get(key)!
+        newOrderIds.push(ids.shift()!) 
+    })
+
+    // 7. Update order_index in DB
+    const promises = newOrderIds.map((id, index) => 
+        supabase.from('races').update({ order_index: index + 1 }).eq('id', id)
+    )
+
+    await Promise.all(promises)
+
+    revalidatePath(`/competition/${competitionId}`)
+    return { success: true }
+}
+
+export async function addExtraRound(competitionId: string) {
+    const supabase = await createClient()
+
+    // 1. Fetch Teams & Players
+    const { data: teams, error: tErr } = await supabase
+        .from('teams')
+        .select('id, players(id)')
+        .eq('competition_id', competitionId)
+
+    if (tErr || !teams) throw new Error('Failed to fetch teams')
+
+    // Sort to ensure consistency
+    teams.sort((a, b) => a.id.localeCompare(b.id))
+    teams.forEach(t => {
+        // @ts-ignore
+        t.players.sort((a, b) => a.id.localeCompare(b.id))
+    })
+
+    const numTeams = teams.length
+    if (numTeams === 0) throw new Error('No teams found')
+    // @ts-ignore
+    const playersPerTeam = teams[0].players.length
+
+    // 2. Fetch current max order_index
+    const { data: races, error: rErr } = await supabase
+        .from('races')
+        .select('order_index')
+        .eq('competition_id', competitionId)
+
+    if (rErr) throw new Error('Failed to fetch races')
+    
+    const maxOrderIndex = races.reduce((max, r) => Math.max(max, r.order_index), 0)
+
+    // 3. Generate Extra Round (P races)
+    const shuffle = (array: number[]) => {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    const teamPlayerPermutations: number[][] = []
+    for (let t = 0; t < numTeams; t++) {
+        const arr = Array.from({ length: playersPerTeam }, (_, i) => i)
+        teamPlayerPermutations.push(shuffle(arr))
+    }
+
+    // 4. Create Race Records
+    const racesToInsert = Array.from({ length: playersPerTeam }, (_, i) => ({
+        competition_id: competitionId,
+        order_index: maxOrderIndex + 1 + i,
+        status: 'pending'
+    }))
+
+    const { data: createdRaces, error: crErr } = await supabase
+        .from('races')
+        .insert(racesToInsert)
+        .select('id, order_index')
+        .order('order_index')
+
+    if (crErr || !createdRaces) throw new Error('Failed to create extra races: ' + crErr?.message)
+
+    // 5. Create Participants
+    const participantsToInsert: any[] = []
+    
+    createdRaces.forEach((race, raceIdx) => {
+        for (let t = 0; t < numTeams; t++) {
+            const pIdx = teamPlayerPermutations[t][raceIdx]
+            const team = teams[t]
+            // @ts-ignore
+            const player = team.players[pIdx]
+
+            participantsToInsert.push({
+                race_id: race.id,
+                team_id: team.id,
+                player_id: player.id
+            })
+        }
+    })
+
+    const { error: pErr } = await supabase
+        .from('race_participants')
+        .insert(participantsToInsert)
+
+    if (pErr) throw new Error('Failed to insert participants: ' + pErr.message)
+
+    // Ensure competition is marked as active in case it was finished
+    await supabase.from('competitions').update({ status: 'active' }).eq('id', competitionId)
+
+    revalidatePath(`/competition/${competitionId}`)
+    return { success: true }
 }
