@@ -61,7 +61,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
     const isFinished = nextRaces.length === 0 && participants.length > 0;
     const currentRace = nextRaces[0];
-    
+
     // Check if tournament has started (any race finished)
     const hasStarted = races.some((r: any) => r.status === 'finished');
 
@@ -100,7 +100,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         {/* UP NEXT - Moved to Left Column */}
                         <div className="space-y-2">
                             {!isFinished && nextRaces.length > 1 ? (
-                                <UpNextPreview races={nextRaces.slice(1) as any} />
+                                <UpNextPreview competitionId={id} races={nextRaces.slice(1) as any} />
                             ) : (
                                 <div className="text-xs text-neutral-600 italic pl-6 pt-4">No hay más carreras en cola</div>
                             )}

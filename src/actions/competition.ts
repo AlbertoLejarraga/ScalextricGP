@@ -439,3 +439,41 @@ export async function addExtraRound(competitionId: string) {
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
 }
+
+export async function moveRaceOrder(competitionId: string, raceId: string, direction: 'up' | 'down') {
+    const supabase = await createClient()
+
+    // 1. Fetch all pending races ordered by order_index
+    const { data: races, error } = await supabase
+        .from('races')
+        .select('id, order_index')
+        .eq('competition_id', competitionId)
+        .eq('status', 'pending')
+        .order('order_index')
+
+    if (error || !races) throw new Error('Failed to fetch races')
+
+    const index = races.findIndex(r => r.id === raceId)
+    if (index === -1) return { success: false, error: 'Race not found or already finished' }
+
+    // 2. Determine swap target
+    let targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= races.length) {
+        return { success: false, error: 'Cannot move further in that direction' }
+    }
+
+    // 3. Swap order_index
+    const currentRace = races[index]
+    const targetRace = races[targetIndex]
+
+    const currentOrder = currentRace.order_index
+    const targetOrder = targetRace.order_index
+
+    await Promise.all([
+        supabase.from('races').update({ order_index: targetOrder }).eq('id', currentRace.id),
+        supabase.from('races').update({ order_index: currentOrder }).eq('id', targetRace.id)
+    ])
+
+    revalidatePath(`/competition/${competitionId}`)
+    return { success: true }
+}

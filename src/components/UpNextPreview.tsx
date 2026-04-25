@@ -2,9 +2,11 @@
 
 import { RaceParticipant, Team, Player } from "@/types/database"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { ArrowRight, Clock } from 'lucide-react'
+import { ArrowRight, Clock, ChevronUp, ChevronDown } from 'lucide-react'
 import { Button } from "@/components/ui/button"
 import { useUIStore } from "@/store/ui-store"
+import { moveRaceOrder } from "@/actions/competition"
+import { useTransition } from "react"
 
 // Define enhanced type manually since generated types might be slightly off
 type RaceDetails = {
@@ -13,8 +15,10 @@ type RaceDetails = {
     race_participants: (RaceParticipant & { player: Player, team: Team })[]
 }
 
-export function UpNextPreview({ races }: { races: RaceDetails[] }) {
+export function UpNextPreview({ competitionId, races }: { competitionId: string, races: RaceDetails[] }) {
     const { raceDuration } = useUIStore()
+    const [isPending, startTransition] = useTransition()
+
     if (!races || races.length === 0) return null
 
     const nextOne = races[0]
@@ -93,7 +97,7 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                         <h4 className="text-xs font-bold text-neutral-500 uppercase tracking-wider mt-4">En Cola</h4>
                         <div className="max-h-[400px] overflow-y-auto pr-2 space-y-2 custom-scrollbar">
                             {later.map((race, idx) => (
-                                <div key={race.id} className="bg-neutral-900/40 p-3 rounded border border-white/5 flex items-center gap-4 text-sm group">
+                                <div key={race.id} className="bg-neutral-900/40 p-3 rounded border border-white/5 flex items-center gap-4 text-sm group transition-opacity relative">
                                     <span className="text-neutral-500 font-mono text-xs font-bold w-6">#{race.order_index}</span>
                                     <div className="flex flex-wrap gap-2 items-center flex-1">
                                         {race.race_participants.map((p, i) => (
@@ -104,8 +108,24 @@ export function UpNextPreview({ races }: { races: RaceDetails[] }) {
                                             </div>
                                         ))}
                                     </div>
-                                    <div className="text-[12px] font-mono font-bold text-neutral-600 group-hover:text-blue-500/50 transition-colors">
+                                    <div className="text-[12px] font-mono font-bold text-neutral-600 group-hover:text-blue-500/50 transition-colors mr-2">
                                         {getEstimatedTime(idx + 1)}
+                                    </div>
+                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity disabled:pointer-events-none">
+                                        <button 
+                                            onClick={() => startTransition(() => moveRaceOrder(competitionId, race.id, 'up'))}
+                                            disabled={isPending}
+                                            className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
+                                        >
+                                            <ChevronUp className="w-4 h-4" />
+                                        </button>
+                                        <button 
+                                            onClick={() => startTransition(() => moveRaceOrder(competitionId, race.id, 'down'))}
+                                            disabled={isPending || idx === later.length - 1}
+                                            className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
+                                        >
+                                            <ChevronDown className="w-4 h-4" />
+                                        </button>
                                     </div>
                                 </div>
                             ))}
