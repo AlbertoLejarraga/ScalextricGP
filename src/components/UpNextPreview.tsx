@@ -113,14 +113,14 @@ export function UpNextPreview({ competitionId, races }: { competitionId: string,
                                     </div>
                                     <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity disabled:pointer-events-none">
                                         <button 
-                                            onClick={() => startTransition(() => moveRaceOrder(competitionId, race.id, 'up'))}
+                                            onClick={() => startTransition(async () => { await moveRaceOrder(competitionId, race.id, 'up') })}
                                             disabled={isPending}
                                             className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
                                         >
                                             <ChevronUp className="w-4 h-4" />
                                         </button>
                                         <button 
-                                            onClick={() => startTransition(() => moveRaceOrder(competitionId, race.id, 'down'))}
+                                            onClick={() => startTransition(async () => { await moveRaceOrder(competitionId, race.id, 'down') })}
                                             disabled={isPending || idx === later.length - 1}
                                             className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
                                         >
