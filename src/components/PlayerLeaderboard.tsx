@@ -7,15 +7,25 @@ import Link from "next/link";
 import { PilotCardDialog } from "./PilotCard";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
-export function PlayerLeaderboard({ stats, competitionName, competitionDate }: { stats: PlayerStats[], competitionName?: string, competitionDate?: string }) {
+export function PlayerLeaderboard({ 
+    stats, 
+    competitionName, 
+    competitionDate,
+    compact = false
+}: { 
+    stats: PlayerStats[], 
+    competitionName?: string, 
+    competitionDate?: string,
+    compact?: boolean 
+}) {
     return (
         <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader>
-                <CardTitle className="text-white">Pilotos</CardTitle>
+            <CardHeader className={compact ? "py-2.5 px-4" : ""}>
+                <CardTitle className={`text-white ${compact ? "text-base font-bold" : ""}`}>Pilotos</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className={compact ? "p-3 pt-0" : ""}>
                 <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />
-                <div className="overflow-y-auto max-h-[600px]">
+                <div className={`overflow-y-auto custom-scrollbar ${compact ? "max-h-[290px]" : "max-h-[600px]"}`}>
                     <Table>
                         <TableHeader>
                             <TableRow className="border-white/10 hover:bg-transparent">

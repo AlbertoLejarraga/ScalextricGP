@@ -24,6 +24,17 @@ export type Race = PlayerIndex[];
 
 export type Schedule = Race[];
 
+export type ScheduledParticipant = {
+    teamIndex: number;
+    playerIndex: number;
+};
+export type UniversalRace = ScheduledParticipant[];
+export type UniversalSchedule = UniversalRace[];
+
+export function toUniversalSchedule(schedule: Schedule): UniversalSchedule {
+    return schedule.map(race => race.map((pIdx, tIdx) => ({ teamIndex: tIdx, playerIndex: pIdx })));
+}
+
 // Calculate collision count for a set of players
 function calculateCollisions(
     currentRace: PlayerIndex[],
@@ -356,4 +367,47 @@ export function generateSchedule(numTeams: number, playersPerTeam: number): { sc
     const optimizedSchedule = optimizeScheduleOrder(rawResult.schedule, numTeams, playersPerTeam);
 
     return { schedule: optimizedSchedule, type: rawResult.type };
+}
+
+/**
+ * Generates a schedule where multiple drivers per team participate in each race
+ * (e.g. 4 teams of 3 drivers with 2 drivers per team in each race = 8 drivers per race).
+ * 
+ * Rotates resting players with staggered offsets across teams to ensure:
+ * 1. Even distribution of races per driver.
+ * 2. Regular rest periods with a maximum of 2 consecutive races per driver.
+ * 3. Diverse matchups between drivers of rival teams.
+ */
+export function generateMultiDriverSchedule(
+    numTeams: number,
+    playersPerTeam: number,
+    driversPerTeamInRace: number = 2,
+    totalRaces: number = 9,
+    startRaceIndex: number = 0
+): UniversalSchedule {
+    const schedule: UniversalSchedule = [];
+    const teamOffsets = Array.from({ length: numTeams }, (_, i) => i % playersPerTeam);
+
+    for (let r = 0; r < totalRaces; r++) {
+        const raceIdx = startRaceIndex + r;
+        const raceDrivers: ScheduledParticipant[] = [];
+
+        for (let t = 0; t < numTeams; t++) {
+            const restingCount = Math.max(0, playersPerTeam - driversPerTeamInRace);
+            const restingSet = new Set<number>();
+            for (let k = 0; k < restingCount; k++) {
+                restingSet.add((raceIdx + teamOffsets[t] + k) % playersPerTeam);
+            }
+
+            for (let p = 0; p < playersPerTeam; p++) {
+                if (!restingSet.has(p)) {
+                    raceDrivers.push({ teamIndex: t, playerIndex: p });
+                }
+            }
+        }
+
+        schedule.push(raceDrivers);
+    }
+
+    return schedule;
 }

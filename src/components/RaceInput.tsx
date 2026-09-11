@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from 'next/link'
+import { Trophy } from 'lucide-react'
 
 type ParticipantWithDetails = RaceParticipant & { player: Player; team: Team }
 
@@ -27,12 +28,14 @@ export function RaceInput({
     raceId,
     participants,
     raceIndex,
-    playerStats = []
+    playerStats = [],
+    isWideMode = false
 }: {
     raceId: string,
     participants: ParticipantWithDetails[],
     raceIndex: number,
-    playerStats?: PlayerStats[]
+    playerStats?: PlayerStats[],
+    isWideMode?: boolean
 }) {
     // State: map of playerId -> Rank (number)
     const [ranks, setRanks] = useState<Record<string, string>>({})
@@ -50,6 +53,7 @@ export function RaceInput({
 
     // Derived: available ranks
     const totalPlayers = participants.length
+    const isWide = isWideMode || totalPlayers >= 6
     const availableRanks = Array.from({ length: totalPlayers }, (_, i) => (i + 1).toString())
 
     const handleSubmit = async () => {
@@ -84,101 +88,124 @@ export function RaceInput({
         }
     }
 
-    const gridColsClass = {
-        1: 'md:grid-cols-1',
-        2: 'md:grid-cols-2',
-        3: 'md:grid-cols-3',
-        4: 'md:grid-cols-4',
-        5: 'md:grid-cols-5',
-        6: 'md:grid-cols-6',
-        7: 'md:grid-cols-7',
-        8: 'md:grid-cols-8'
-    }[totalPlayers] || 'md:grid-cols-4'
+    const gridColsClass = isWide
+        ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5'
+        : ({
+            1: 'grid-cols-1',
+            2: 'grid-cols-2',
+            3: 'grid-cols-3',
+            4: 'grid-cols-4',
+            5: 'grid-cols-5'
+        }[totalPlayers] || 'grid-cols-4') + ' gap-4'
 
     return (
-        <Card className="bg-neutral-900 border-neutral-800 mb-8 border-2 border-blue-900/50">
-            <CardHeader className="border-b border-neutral-800 pb-4">
+        <Card className={`bg-neutral-900 border-neutral-800 ${isWide ? 'mb-3 border-blue-900/40' : 'mb-8 border-2 border-blue-900/50'}`}>
+            <CardHeader className={`border-b border-neutral-800/80 ${isWide ? 'py-2.5 px-4' : 'pb-4'}`}>
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle className="text-2xl text-white font-black tracking-tighter">Carrera #{raceIndex}</CardTitle>
-                        <CardDescription className="text-neutral-400">Introduce el orden de llegada</CardDescription>
+                        <CardTitle className={`${isWide ? 'text-xl' : 'text-2xl'} text-white font-black tracking-tighter`}>
+                            Carrera #{raceIndex}
+                        </CardTitle>
+                        <CardDescription className="text-neutral-400 text-xs">
+                            {isWide ? 'Asigna posición de llegada a cada piloto' : 'Introduce el orden de llegada'}
+                        </CardDescription>
                     </div>
                     <div className="relative group">
                         <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-cyan-500 rounded blur opacity-25 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-pulse"></div>
-                        <div className="relative px-4 py-1.5 bg-black ring-1 ring-blue-500/50 text-blue-400 rounded text-xs font-black tracking-[0.2em] flex items-center gap-2">
+                        <div className="relative px-3 py-1 bg-black ring-1 ring-blue-500/50 text-blue-400 rounded text-[11px] font-black tracking-[0.15em] flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span>
                             EN VIVO
                         </div>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="pt-6">
-                <div className={`grid grid-cols-1 ${gridColsClass} gap-6`}>
+            <CardContent className={isWide ? 'p-3' : 'pt-6'}>
+                <div className={`grid ${gridColsClass}`}>
                     {participants.map((p) => {
-                        const hasStreak = playerStats.find(ps => ps.player_id === p.player_id && (ps as any).current_streak >= 3);
+                        const stats = playerStats.find(ps => ps.player_id === p.player_id) || { total_points: 0, wins: 0 };
+                        const hasStreak = (stats as any).current_streak >= 3;
                         return (
-                            <div key={p.id} className="relative group flex flex-col items-center bg-neutral-800/20 p-6 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40">
+                            <div 
+                                key={p.id} 
+                                className={`relative group flex flex-col items-center bg-neutral-800/20 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40 ${
+                                    isWide ? 'p-2.5' : 'p-6'
+                                }`}
+                            >
                                 {/* Avatar / Number Badge */}
-                                <div className="relative mb-4">
+                                <div className={`relative ${isWide ? 'mb-2' : 'mb-4'}`}>
                                     {p.player.avatar_url ? (
-                                        <div className="relative w-32 h-32">
-                                            <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-xl group-hover:bg-blue-500/40 transition-all"></div>
+                                        <div className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'}`}>
+                                            <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-md group-hover:bg-blue-500/40 transition-all"></div>
                                             <img
                                                 src={p.player.avatar_url}
-                                                className="relative w-32 h-32 rounded-2xl object-cover border-2 border-neutral-700 shadow-2xl group-hover:border-blue-500/50 transition-all"
+                                                className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'} rounded-xl object-cover border-2 border-neutral-700 shadow-xl group-hover:border-blue-500/50 transition-all`}
                                                 alt={p.player.name}
                                             />
                                         </div>
                                     ) : (
-                                        <div className="w-24 h-24 rounded-2xl bg-neutral-800 flex items-center justify-center text-4xl font-black text-white border-2 border-neutral-700 shadow-xl">
+                                        <div className={`${isWide ? 'w-16 h-16 text-2xl' : 'w-24 h-24 text-4xl'} rounded-xl bg-neutral-800 flex items-center justify-center font-black text-white border-2 border-neutral-700 shadow-xl`}>
                                             {p.player.number}
                                         </div>
                                     )}
                                     <div
-                                        className={`absolute -bottom-2 right-0 w-8 h-8 rounded-lg border-2 border-neutral-900 shadow-lg flex items-center justify-center text-xs font-bold ${getContrastYIQ(p.team.color)}`}
+                                        className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center font-bold ${
+                                            isWide ? 'w-5 h-5 text-[9px]' : 'w-8 h-8 text-xs'
+                                        } ${getContrastYIQ(p.team.color)}`}
                                         style={{ backgroundColor: p.team.color }}
                                     >
                                         {p.player.number}
                                     </div>
                                     {hasStreak && (
-                                        <div className="absolute -top-3 -right-3 flex items-center animate-bounce z-20 pointer-events-none" title="¡REY DE LA PISTA! 3+ victorias seguidas">
-                                            <span className="text-2xl drop-shadow-[0_0_8px_rgba(249,115,22,0.8)]">🔥</span>
-                                            <span className="text-2xl drop-shadow-[0_0_8px_rgba(234,179,8,0.8)]">👑</span>
+                                        <div className="absolute -top-2 -right-2 flex items-center animate-bounce z-20 pointer-events-none" title="¡3+ victorias seguidas!">
+                                            <span className="text-base drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]">🔥</span>
                                         </div>
                                     )}
                                 </div>
 
                                 {/* Driver Info */}
-                                <div className="text-center mb-1 w-full px-2">
-                                    <div className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">{p.team.name}</div>
-                                    <div className="flex items-center justify-center gap-2">
+                                <div className="text-center mb-1 w-full px-1 min-w-0">
+                                    <div className="text-neutral-400 text-[9px] font-bold uppercase tracking-wider truncate mb-0.5">
+                                        {p.team.name}
+                                    </div>
+                                    <div className="flex items-center justify-center gap-1 min-w-0">
                                         {p.player.global_player_id ? (
                                             <Link
                                                 href={`/stats/${p.player.global_player_id}`}
-                                                className="text-lg font-bold text-white hover:text-blue-400 transition-colors tracking-tight break-words leading-tight"
+                                                className={`${isWide ? 'text-xs' : 'text-lg'} font-black text-white hover:text-blue-400 transition-colors tracking-tight truncate leading-tight`}
                                                 target="_blank"
                                             >
                                                 {p.player.name.toUpperCase()}
                                             </Link>
                                         ) : (
-                                            <span className="text-xl font-bold text-white tracking-tight break-words leading-tight">{p.player.name.toUpperCase()}</span>
+                                            <span className={`${isWide ? 'text-xs' : 'text-xl'} font-black text-white tracking-tight truncate leading-tight`}>
+                                                {p.player.name.toUpperCase()}
+                                            </span>
                                         )}
+                                    </div>
+
+                                    {/* Integrated Stats Badge */}
+                                    <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono text-neutral-300 bg-black/40 px-2 py-0.5 rounded border border-white/5 my-1">
+                                        <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
+                                            <Trophy className="w-2.5 h-2.5" /> {stats.wins || 0}
+                                        </span>
+                                        <span className="text-neutral-600">•</span>
+                                        <span className="text-white font-bold">{stats.total_points || 0} pts</span>
                                     </div>
                                 </div>
 
                                 {/* Rank Selection & Extra Point / Fastest Lap */}
-                                <div className="flex flex-col gap-2 w-full mt-auto">
+                                <div className="flex flex-col gap-1.5 w-full mt-auto">
                                     <div className="w-full">
                                         <Select
                                             value={ranks[p.player.id] || ''}
                                             onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
                                         >
-                                            <SelectTrigger className="w-full px-2 bg-black/40 border-neutral-700 text-white h-10 font-bold text-xs">
+                                            <SelectTrigger className={`w-full px-1.5 bg-black/50 border-neutral-700 text-white font-bold text-xs ${isWide ? 'h-8' : 'h-10'}`}>
                                                 <SelectValue placeholder="POSICIÓN" />
                                             </SelectTrigger>
                                             <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
                                                 {availableRanks.map(r => (
-                                                    <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-2 font-bold text-xs">
+                                                    <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-1.5 font-bold text-xs">
                                                         {r}º LUGAR
                                                     </SelectItem>
                                                 ))}
@@ -186,27 +213,31 @@ export function RaceInput({
                                         </Select>
                                     </div>
 
-                                    <div className="flex items-center gap-2 w-full">
+                                    <div className="flex items-center gap-1 w-full">
                                         <div
-                                            className={`flex-1 flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer select-none h-10 ${extraPoints[p.player.id]
+                                            className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${
+                                                isWide ? 'h-7' : 'h-10 p-1'
+                                            } ${extraPoints[p.player.id]
                                                 ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-500'
                                                 : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
-                                                }`}
+                                            }`}
                                             onClick={() => setExtraPoints(prev => ({ ...prev, [p.player.id]: !prev[p.player.id] }))}
                                         >
-                                            <span className="text-[8px] font-black uppercase leading-none mb-0.5">Punto</span>
-                                            <span className="text-[10px] font-black uppercase leading-none">Extra</span>
+                                            <span className="text-[7px] font-black uppercase leading-none">Punto</span>
+                                            <span className="text-[8px] font-black uppercase leading-none">Extra</span>
                                         </div>
 
                                         <div
-                                            className={`flex-1 flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer select-none h-10 ${fastestLapPlayer === p.player.id
+                                            className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${
+                                                isWide ? 'h-7' : 'h-10 p-1'
+                                            } ${fastestLapPlayer === p.player.id
                                                 ? 'bg-purple-500/20 border-purple-500/50 text-purple-400'
                                                 : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
-                                                }`}
+                                            }`}
                                             onClick={() => setFastestLapPlayer(prev => prev === p.player.id ? null : p.player.id)}
                                         >
-                                            <span className="text-[8px] font-black uppercase leading-none mb-0.5">Vuelta</span>
-                                            <span className="text-[10px] font-black uppercase leading-none">Rápida</span>
+                                            <span className="text-[7px] font-black uppercase leading-none">Vuelta</span>
+                                            <span className="text-[8px] font-black uppercase leading-none">Rápida</span>
                                         </div>
                                     </div>
                                 </div>
@@ -216,7 +247,9 @@ export function RaceInput({
                 </div>
 
                 <Button
-                    className="w-full h-14 text-xl font-black bg-blue-600 hover:bg-blue-500 mt-8 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all"
+                    className={`w-full font-black bg-blue-600 hover:bg-blue-500 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all ${
+                        isWide ? 'h-11 text-base mt-3' : 'h-14 text-xl mt-8'
+                    }`}
                     onClick={handleSubmit}
                     disabled={submitting}
                 >

@@ -83,4 +83,7 @@ export interface PlayerStats {
     total_points: number
     average_points: number
     best_rank: number | null
+    wins?: number
+    avatar_url?: string
+    current_streak?: number
 }

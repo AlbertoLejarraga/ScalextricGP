@@ -2,11 +2,20 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { addTeam, addPlayer, startCompetition, getExistingPlayers, updateTeamColor } from '@/actions/competition'
+import { 
+    addTeam, 
+    addPlayer, 
+    startCompetition, 
+    getExistingPlayers, 
+    updateTeamColor,
+    getCompetitionTeams,
+    deleteTeam,
+    removePlayer
+} from '@/actions/competition'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trash2, UserPlus, Trophy, Play, History } from 'lucide-react'
+import { Trash2, UserPlus, Trophy, Play, History, Settings2, Users, Flag, AlertCircle, CheckCircle2, X } from 'lucide-react'
 import { AddPlayerForm } from "@/components/AddPlayerForm"
 
 // We define a simpler type for the action result to match UI needs
@@ -32,19 +41,41 @@ export default function SetupPage() {
     const [newTeamName, setNewTeamName] = useState('')
     const [newTeamColor, setNewTeamColor] = useState('#3b82f6')
     const [loading, setLoading] = useState(false)
+    const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+    // Tournament configuration
+    const [driversPerTeam, setDriversPerTeam] = useState<number>(2)
+    const [totalRaces, setTotalRaces] = useState<number>(9)
 
     // Existing Players Cache
     const [existingPlayers, setExistingPlayers] = useState<ExistingPlayer[]>([])
 
     useEffect(() => {
         getExistingPlayers().then(res => setExistingPlayers(res as ExistingPlayer[]))
-    }, [])
+        getCompetitionTeams(id).then(res => setTeams(res as LocalTeam[]))
+    }, [id])
 
     const handleAddTeam = async () => {
         if (!newTeamName.trim()) return
-        const t = await addTeam(id, newTeamName, newTeamColor)
-        setTeams([...teams, { id: t.id, name: t.name, color: t.color, players: [] }])
-        setNewTeamName('')
+        setErrorMessage(null)
+        try {
+            const t = await addTeam(id, newTeamName, newTeamColor)
+            setTeams([...teams, { id: t.id, name: t.name, color: t.color, players: [] }])
+            setNewTeamName('')
+        } catch (e: any) {
+            setErrorMessage(e.message || 'Error al añadir escudería')
+        }
+    }
+
+    const handleDeleteTeam = async (teamId: string) => {
+        if (!confirm('¿Seguro que quieres eliminar esta escudería y todos sus pilotos?')) return
+        setErrorMessage(null)
+        try {
+            await deleteTeam(teamId)
+            setTeams(teams.filter(t => t.id !== teamId))
+        } catch (e: any) {
+            setErrorMessage(e.message || 'Error al eliminar escudería')
+        }
     }
 
     const handleUpdateColor = async (teamId: string, color: string) => {
@@ -54,43 +85,192 @@ export default function SetupPage() {
 
     const handleAddPlayer = async (teamId: string, name: string, number: string, avatarUrl?: string) => {
         if (!name || !number) return
-        const p = await addPlayer(teamId, name, number, avatarUrl)
-        setTeams(teams.map(t => {
-            if (t.id === teamId) {
-                return { ...t, players: [...t.players, { id: p.id, name: p.name, number: p.number, avatar_url: p.avatar_url }] }
-            }
-            return t
-        }))
+        setErrorMessage(null)
+        try {
+            const p = await addPlayer(teamId, name, number, avatarUrl)
+            setTeams(teams.map(t => {
+                if (t.id === teamId) {
+                    return { ...t, players: [...t.players, { id: p.id, name: p.name, number: p.number, avatar_url: p.avatar_url }] }
+                }
+                return t
+            }))
+        } catch (e: any) {
+            setErrorMessage(e.message || 'Error al añadir piloto')
+        }
+    }
+
+    const handleRemovePlayer = async (teamId: string, playerId: string) => {
+        setErrorMessage(null)
+        try {
+            await removePlayer(playerId)
+            setTeams(teams.map(t => {
+                if (t.id === teamId) {
+                    return { ...t, players: t.players.filter(p => p.id !== playerId) }
+                }
+                return t
+            }))
+        } catch (e: any) {
+            setErrorMessage(e.message || 'Error al eliminar piloto')
+        }
     }
 
     const handleStart = async () => {
         setLoading(true)
+        setErrorMessage(null)
         try {
-            await startCompetition(id)
+            await startCompetition(id, { driversPerTeam, totalRaces })
             router.push(`/competition/${id}/live`) // Redirect to Live
         } catch (e: any) {
-            alert('Error al iniciar')
+            setErrorMessage(e.message || 'Error al iniciar el torneo')
             setLoading(false)
         }
     }
 
+    // Validation helpers
+    const playerCounts = teams.map(t => t.players.length)
+    const allTeamsHavePlayers = teams.length >= 2 && playerCounts.every(c => c > 0)
+    const isBalanced = allTeamsHavePlayers && playerCounts.every(c => c === playerCounts[0])
+    const playersPerTeam = playerCounts[0] || 0
+    const totalPlayers = teams.reduce((acc, t) => acc + t.players.length, 0)
+    const driversInTrackPerRace = teams.length * driversPerTeam
+    const canStart = teams.length >= 2 && isBalanced && playersPerTeam >= driversPerTeam
+
     return (
         <div className="min-h-screen bg-neutral-950 text-white p-6">
             <div className="max-w-4xl mx-auto space-y-6">
-                <div className="flex justify-between items-center">
+                
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold">Configuración de Competición</h1>
-                        <p className="text-neutral-400 text-sm mt-1">Añade equipos y pilotos antes de comenzar</p>
+                        <h1 className="text-3xl font-black tracking-tight">Configuración de Competición</h1>
+                        <p className="text-neutral-400 text-sm mt-1">Configura las escuderías, pilotos y dinámica antes de comenzar</p>
                     </div>
                     <Button
                         onClick={handleStart}
-                        disabled={loading || teams.length < 2}
-                        className="bg-green-600 hover:bg-green-500"
+                        disabled={loading || !canStart}
+                        className="bg-green-600 hover:bg-green-500 font-bold px-6 py-6 text-base shadow-lg shadow-green-900/30"
                     >
-                        <Play className="w-4 h-4 mr-2" /> Iniciar Torneo
+                        <Play className="w-5 h-5 mr-2 fill-current" /> {loading ? 'Iniciando...' : 'Iniciar Torneo'}
                     </Button>
                 </div>
 
+                {/* Error Banner */}
+                {errorMessage && (
+                    <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl flex items-start justify-between gap-3 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-3">
+                            <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
+                            <div className="text-sm font-medium">{errorMessage}</div>
+                        </div>
+                        <button onClick={() => setErrorMessage(null)} className="text-red-400 hover:text-white">
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                )}
+
+                {/* Tournament Mode & Race Selection */}
+                <Card className="bg-neutral-900 border-neutral-800">
+                    <CardHeader className="pb-3 border-b border-neutral-800/60">
+                        <div className="flex items-center gap-2 text-blue-400">
+                            <Settings2 className="w-5 h-5" />
+                            <CardTitle className="text-base font-bold text-white uppercase tracking-wider">
+                                Formato y Dinámica de Carrera
+                            </CardTitle>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="pt-4 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Mode Selection */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-semibold uppercase text-neutral-400 tracking-wider">
+                                    Pilotos por Escudería en Pista
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setDriversPerTeam(1)
+                                            setTotalRaces(playersPerTeam > 0 ? playersPerTeam * playersPerTeam : 9)
+                                        }}
+                                        className={`p-3 rounded-lg border text-left transition-all ${
+                                            driversPerTeam === 1 
+                                                ? 'bg-blue-600/20 border-blue-500 text-white' 
+                                                : 'bg-neutral-800/40 border-neutral-800 text-neutral-400 hover:bg-neutral-800'
+                                        }`}
+                                    >
+                                        <div className="font-bold text-sm">1 Piloto / Equipo</div>
+                                        <div className="text-xs text-neutral-400 mt-1">Clásico: {teams.length} coches en pista</div>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setDriversPerTeam(2)
+                                            setTotalRaces(9)
+                                        }}
+                                        className={`p-3 rounded-lg border text-left transition-all ${
+                                            driversPerTeam === 2 
+                                                ? 'bg-blue-600/20 border-blue-500 text-white' 
+                                                : 'bg-neutral-800/40 border-neutral-800 text-neutral-400 hover:bg-neutral-800'
+                                        }`}
+                                    >
+                                        <div className="font-bold text-sm">2 Pilotos / Equipo</div>
+                                        <div className="text-xs text-neutral-400 mt-1">8 coches en pista (con 4 equipos)</div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Total Races Selection */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-semibold uppercase text-neutral-400 tracking-wider">
+                                    Carreras Iniciales del Torneo
+                                </label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {[3, 6, 9, 12].map(races => (
+                                        <button
+                                            key={races}
+                                            type="button"
+                                            onClick={() => setTotalRaces(races)}
+                                            className={`p-3 rounded-lg border text-center transition-all ${
+                                                totalRaces === races 
+                                                    ? 'bg-blue-600/20 border-blue-500 text-white font-bold' 
+                                                    : 'bg-neutral-800/40 border-neutral-800 text-neutral-400 hover:bg-neutral-800'
+                                            }`}
+                                        >
+                                            <div className="text-sm">{races} carreras</div>
+                                            <div className="text-[10px] text-neutral-500">
+                                                {races === 9 ? '⭐ Recomendado' : `${races / 3} rondas`}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Status preview banner */}
+                        <div className="bg-neutral-800/40 border border-neutral-800 rounded-lg p-3 text-xs flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                {canStart ? (
+                                    <CheckCircle2 className="w-4 h-4 text-green-400" />
+                                ) : (
+                                    <AlertCircle className="w-4 h-4 text-amber-400" />
+                                )}
+                                <span className={canStart ? "text-neutral-300" : "text-amber-300"}>
+                                    {teams.length === 0 ? (
+                                        'Añade al menos 2 escuderías para comenzar'
+                                    ) : !isBalanced ? (
+                                        `Las escuderías deben tener el mismo número de pilotos (actualmente: ${playerCounts.join(', ')})`
+                                    ) : (
+                                        `${teams.length} escuderías con ${playersPerTeam} pilotos (${totalPlayers} pilotos en total). Parrilla de ${driversInTrackPerRace} pilotos por carrera.`
+                                    )}
+                                </span>
+                            </div>
+                            <div className="text-neutral-500 font-mono">
+                                {totalRaces} carreras iniciales + opción de rondas extras
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Main Content Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Add Team Panel */}
                     <Card className="bg-neutral-900 border-neutral-800 h-fit">
@@ -113,7 +293,7 @@ export default function SetupPage() {
                                         className="w-10 h-10 rounded border-0 bg-transparent cursor-pointer"
                                     />
                                 </div>
-                                <Button onClick={handleAddTeam} className="w-full">Añadir</Button>
+                                <Button onClick={handleAddTeam} className="w-full">Añadir Escudería</Button>
                             </div>
                         </CardContent>
                     </Card>
@@ -131,23 +311,48 @@ export default function SetupPage() {
                                     />
                                     <CardTitle className="text-lg font-medium text-white">{team.name}</CardTitle>
                                 </div>
-                                <span className="text-neutral-500 text-sm">{team.players.length} Pilotos</span>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-neutral-400 text-xs font-mono bg-neutral-800 px-2 py-0.5 rounded">
+                                        {team.players.length} {team.players.length === 1 ? 'Piloto' : 'Pilotos'}
+                                    </span>
+                                    <button
+                                        onClick={() => handleDeleteTeam(team.id)}
+                                        className="text-neutral-500 hover:text-red-400 transition-colors p-1"
+                                        title="Eliminar escudería"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="space-y-2">
                                     {team.players.map(p => (
-                                        <div key={p.id} className="flex justify-between items-center bg-neutral-800 p-2 rounded text-sm text-neutral-200">
+                                        <div key={p.id} className="flex justify-between items-center bg-neutral-800/80 p-2 rounded text-sm text-neutral-200 group">
                                             <div className="flex items-center gap-2">
                                                 {p.avatar_url ? (
                                                     <img src={p.avatar_url} alt={p.name} className="w-6 h-6 rounded-full object-cover" />
                                                 ) : (
-                                                    <div className="w-6 h-6 rounded-full bg-neutral-700 flex items-center justify-center text-xs">{p.number}</div>
+                                                    <div className="w-6 h-6 rounded-full bg-neutral-700 flex items-center justify-center text-xs font-mono">{p.number}</div>
                                                 )}
                                                 <span>{p.name}</span>
                                             </div>
-                                            <span className="text-neutral-500">#{p.number}</span>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-neutral-500 text-xs font-mono">#{p.number}</span>
+                                                <button
+                                                    onClick={() => handleRemovePlayer(team.id, p.id)}
+                                                    className="text-neutral-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity p-0.5"
+                                                    title="Eliminar piloto"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
                                         </div>
                                     ))}
+                                    {team.players.length === 0 && (
+                                        <div className="text-center py-3 text-neutral-500 text-xs italic">
+                                            Sin pilotos asignados
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="pt-2 border-t border-neutral-800">
                                     <h4 className="text-xs text-neutral-500 mb-2 uppercase tracking-wider font-bold">Añadir Piloto</h4>
