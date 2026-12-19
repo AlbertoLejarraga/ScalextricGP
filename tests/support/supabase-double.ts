@@ -16,6 +16,7 @@ export type QueryCall = {
     table: string
     operation: Operation
     filters: [column: string, value: unknown][]
+    inFilters?: [column: string, values: readonly unknown[]][]
     orders: [column: string, options?: OrderOptions][]
     columns?: string
     payload?: unknown
@@ -59,6 +60,12 @@ class QueuedQuery implements PromiseLike<QueryResponse> {
 
     eq(column: string, value: unknown) {
         this.draft.filters.push([column, value])
+        return this
+    }
+
+    in(column: string, values: readonly unknown[]) {
+        this.draft.inFilters ??= []
+        this.draft.inFilters.push([column, values])
         return this
     }
 
