@@ -12,7 +12,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "test:ci": "vitest run --coverage --allowOnly=false",
+    "test:ci": "vitest run --coverage --allowOnly=false --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml",
     "typecheck": "tsc --noEmit --incremental false",
     "typecheck:compat": "tsc6 --noEmit --incremental false"
   },
