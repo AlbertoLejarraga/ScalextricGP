@@ -61,8 +61,8 @@ for (const [rank, finish] of [[1, 'wins'], [2, 'seconds'], [3, 'thirds'], [4, 'f
 
 test('driver standings count extras and scored appearances, breaking point ties by wins only', () => {
     const standings = calculatePlayerStandings([
-        driverResult('bea', 'race-1', 2, 3),
-        driverResult('bea', 'race-2', 3, 2),
+        driverResult('bea', 'race-1', 3, 2),
+        driverResult('bea', 'race-2', 3, 2, true),
         driverResult('cora', 'race-3', 2, 3),
         driverResult('cora', 'race-4', 3, 2),
         driverResult('ada', 'race-5', 1, 4, true),
@@ -73,27 +73,31 @@ test('driver standings count extras and scored appearances, breaking point ties 
         player_id, total_points, wins, races_played, average_points, best_rank,
     })), [
         { player_id: 'ada', total_points: 5, wins: 1, races_played: 1, average_points: 5, best_rank: 1 },
-        { player_id: 'bea', total_points: 5, wins: 0, races_played: 2, average_points: 2.5, best_rank: 2 },
+        { player_id: 'bea', total_points: 5, wins: 0, races_played: 2, average_points: 2.5, best_rank: 3 },
         { player_id: 'cora', total_points: 5, wins: 0, races_played: 2, average_points: 2.5, best_rank: 2 },
     ])
 })
 
-test('driver win streak follows finished race order, skips rests, and resets on a non-win', () => {
+test('current driver win streak follows race order, skips rests, and differs from the longest streak', () => {
     const [driver] = calculatePlayerStandings([
         driverResult('ada', 'first-win', 1, 4),
+        driverResult('ada', 'early-second-win', 1, 4),
+        driverResult('ada', 'early-third-win', 1, 4),
         driverResult('ada', 'loss', 2, 3),
-        driverResult('ada', 'second-win', 1, 4),
-        driverResult('ada', 'last-win', 1, 4),
+        driverResult('ada', 'new-streak-first-win', 1, 4),
+        driverResult('ada', 'new-streak-last-win', 1, 4),
         driverResult('ada', 'next-race', null, null),
     ], [
-        { id: 'last-win', order_index: 5, status: 'finished' },
-        { id: 'rest', order_index: 4, status: 'finished' },
+        { id: 'new-streak-last-win', order_index: 7, status: 'finished' },
+        { id: 'rest', order_index: 6, status: 'finished' },
+        { id: 'early-second-win', order_index: 2, status: 'finished' },
         { id: 'first-win', order_index: 1, status: 'finished' },
-        { id: 'next-race', order_index: 6, status: 'pending' },
-        { id: 'loss', order_index: 2, status: 'finished' },
-        { id: 'second-win', order_index: 3, status: 'finished' },
+        { id: 'next-race', order_index: 8, status: 'pending' },
+        { id: 'loss', order_index: 4, status: 'finished' },
+        { id: 'early-third-win', order_index: 3, status: 'finished' },
+        { id: 'new-streak-first-win', order_index: 5, status: 'finished' },
     ])
 
-    assert.equal(driver.wins, 3)
+    assert.equal(driver.wins, 5)
     assert.equal(driver.current_streak, 2)
 })
