@@ -12,7 +12,7 @@ Scalextric GP manages in-person slot-car tournaments. The operator sets up teams
 ### Finish and share
 
 - The live view displays a completion banner and, if a team is ranked, a winner dialog when no pending races with participants are returned and there are participant rows. It replaces the running view, including the standings and extra-round control. The header still offers undo. This screen does not persist a finished competition status.
-- The [QR display](../src/components/QRComponents.tsx) encodes the current page URL. It opens the same live view; it does not register a player or open a separate spectator screen.
-- [Leaderboard stories](../src/components/LeaderboardStory.tsx) export the first three ranked teams or drivers as a 9:16 PNG. [Driver cards](../src/components/PilotCard.tsx) export as PNG from the competition driver standings and the global profile. Both exports are generated in the browser.
+- The [QR display](../src/components/QRComponents.tsx) appears only when enabled and at the `xl` breakpoint or wider; its toggle is also available on smaller screens. [PersistentQR](../src/components/PersistentQR.tsx) captures the full current page URL on mount. It opens the same live view, not registration or a separate spectator screen. The scanning device must be able to reach that URL: `localhost` on a phone does not address the operator's computer.
+- [Leaderboard stories](../src/components/LeaderboardStory.tsx) export up to the first three ranked teams or drivers as a 9:16 PNG. [Driver cards](../src/components/PilotCard.tsx) export as PNG from the competition driver standings and the global profile. Both exports are generated in the browser. Competition export controls are available while races remain pending; after completion, the global profile card remains available separately.
 
 See [tournament rules](domain.md) for what the format, ordering and scoring controls actually do.
