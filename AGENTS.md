@@ -33,5 +33,5 @@ For detailed contribution workflow and documentation-maintenance expectations, r
 ## Checks
 
 - `npm run lint` is the available lint command.
-- There is no `npm test` script or configured test runner. Root `test_*.ts` files are diagnostic experiments, not configured tests.
+- `npm test` runs the assertion-based Node.js suite in `tests/`. Root `test_*.ts` files are diagnostic experiments and are not part of the suite.
 - Do not claim checks were run unless they were. No build or typecheck is required by default.

@@ -17,7 +17,7 @@ The application uses Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase,
 
 ## Local development
 
-Prerequisites: Node.js and npm, access to a configured Supabase project, and the project's database schema, migrations, and storage setup applied appropriately. No specific Node.js version is pinned in this repository.
+Prerequisites: Node.js 24 LTS and npm, access to a configured Supabase project, and the project's database schema, migrations, and storage setup applied appropriately. Use `nvm use` to select the version in [`.nvmrc`](.nvmrc).
 
 Set these environment variables in your local environment:
 
@@ -28,6 +28,6 @@ Do not put secret values in source control or documentation. The application rea
 
 The SQL files under `supabase/` describe schema, migrations, and avatar storage setup. They are not a complete database operations guide. Review SQL and the target project's current state carefully before applying anything; do not execute SQL against a remote database blindly.
 
-Install dependencies with `npm ci` when setting up a local checkout, then start the development server with `npm run dev`. The available lint command is `npm run lint`. There is no `npm test` script or configured test runner.
+Install dependencies with `npm ci` when setting up a local checkout, then start the development server with `npm run dev`. Use `npm run lint` for linting and `npm test` for the offline logic and UI dependency smoke tests.
 
 For repository guidance, see [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and the [documentation index](docs/index.md).

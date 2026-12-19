@@ -4,7 +4,15 @@
 
 - For docs-only changes, review the diff for scope, check Markdown links and paths, and compare behavioral claims against the cited source. `git diff --check` checks tracked diff whitespace; include new, untracked Markdown files in review as well.
 - [`npm run lint`](../package.json) runs ESLint with [`eslint.config.mjs`](../eslint.config.mjs). It checks code and does not verify scheduling behavior, database behavior or documentation links. Report lint only if it was run; a build or typecheck is not required by default.
-- There is no `npm test` script, configured test runner or assertion-based suite. The root diagnostics use classic `generateSchedule` with five teams of four drivers. [`test_schedule.ts`](../test_schedule.ts) prints lineups and [`test_consecutive.ts`](../test_consecutive.ts) reports consecutive starts. [`test_variance.ts`](../test_variance.ts), [`test_explicit_consecutive.ts`](../test_explicit_consecutive.ts) and [`test_ideal_consecutive.ts`](../test_ideal_consecutive.ts) compare experimental ordering approaches; they copy optimizer code and print observations. These scripts do not cover the multi-driver generator, scoring, server actions or database integration.
+- [`npm run typecheck`](../package.json) runs native TypeScript 7 against [`tsconfig.json`](../tsconfig.json). `npm run typecheck:compat` checks the same project with TypeScript 6. Neither emits files or writes an incremental cache. See [local development](development.md#commands) for the compiler aliases.
+- [`npm test`](../package.json) runs the offline assertions in [`tests/`](../tests) using Node.js 24's built-in test runner. It checks classic and multi-driver schedules, scoring and standings, and smoke-tests server rendering of the QR, icon, and slot dependencies. It does not start Next.js or verify browser interactions, hydration, server actions, or database integration.
+- The root diagnostics are not run by `npm test`. [`test_schedule.ts`](../test_schedule.ts) prints classic lineups and [`test_consecutive.ts`](../test_consecutive.ts) reports consecutive starts. [`test_variance.ts`](../test_variance.ts), [`test_explicit_consecutive.ts`](../test_explicit_consecutive.ts) and [`test_ideal_consecutive.ts`](../test_ideal_consecutive.ts) copy optimizer code and print observations about experimental ordering approaches.
+
+## Automated dependency checks
+
+The [dependency checks workflow](../.github/workflows/dependency-checks.yml) runs on pull requests, pushes to `main`, Mondays at 07:23 UTC, and manual dispatch. It uses [`.nvmrc`](../.nvmrc), installs from the lockfile with lifecycle scripts disabled, audits both the full and production dependency trees at `--audit-level=low`, and runs the offline tests and both typechecks. It does not build or start the application, use application secrets, or access Supabase.
+
+Full lint is intentionally not a CI check yet. The modernization baseline is 94 errors and 54 warnings; address that existing debt separately before making lint a CI requirement. The preset versions changed, but the lint configuration was not relaxed and the final diagnostic counts match the pre-existing baseline.
 
 ## Manual checks for behavior changes
 

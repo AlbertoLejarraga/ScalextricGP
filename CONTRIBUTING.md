@@ -8,7 +8,7 @@ All new repository prose must be in English. Existing UI text may be in another 
 
 ## Development setup
 
-Use Node.js and npm; the repository does not pin a Node.js version. `package-lock.json` is the dependency lockfile, so use npm. Local development needs the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` and a configured, reachable Supabase database. `npm run dev` is not an offline mode.
+Use Node.js 24 LTS and npm. Run `nvm use` to select the version in [`.nvmrc`](.nvmrc). `package-lock.json` is the dependency lockfile, so use npm. Local development needs the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` and a configured, reachable Supabase database. `npm run dev` is not an offline mode.
 
 The root `supabase/` SQL files include a base schema, migrations, and storage setup, but do not constitute complete database operations documentation. Inspect SQL and the destination project's state before recommending changes. Never access Supabase or execute remote SQL without explicit approval.
 
@@ -24,7 +24,7 @@ For coding agents, see [Agent workflow](docs/agents/workflow.md) for delegation,
 
 File edits, lint/tests, and dependency installation or updates are permitted within the requested task scope. This does not authorize unrelated upgrades, builds, or remote operations.
 
-`npm run lint` is available. There is no `npm test` script or configured test runner. Root `test_*.ts` files are diagnostic experiments, not a configured test suite. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
+Use `npm test` for the offline Node.js suite and `npm run lint` for linting. The suite does not run the root `test_*.ts` diagnostic experiments or cover database and browser integration. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
 
 ## Git and approvals
 
