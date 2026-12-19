@@ -1,0 +1,49 @@
+name: Dependency checks
+
+'on':
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies without lifecycle scripts
+        id: install
+        run: npm ci --ignore-scripts --include=dev --no-audit
+
+      - name: Audit the full dependency tree
+        run: npm audit --include=dev --audit-level=low
+
+      - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=low
+
+      - name: Run offline tests
+        run: npm test
+
+      - name: Typecheck with TypeScript 7
+        run: npm run typecheck
+
+      - name: Typecheck with TypeScript 6
+        run: npm run typecheck:compat

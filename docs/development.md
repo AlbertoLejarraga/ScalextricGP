@@ -29,3 +29,7 @@ The [Next.js side-by-side setup](https://nextjs.org/docs/app/api-reference/confi
 Next.js supports ESLint 10, but `eslint-plugin-import`, `eslint-plugin-jsx-a11y`, and `eslint-plugin-react` still declare peer support only through ESLint 9. Normal `npm ci` succeeds and ESLint 10 runs the configured rules; `npm ls` exits nonzero with `ELSPROBLEMS` for those peer ranges.
 
 The scripts are defined in [`package.json`](../package.json). Follow [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) for change workflow and approvals.
+
+## Dependency maintenance
+
+[Dependabot](../.github/dependabot.yml) checks npm and GitHub Actions for version updates on Mondays. It groups minor and patch updates separately by ecosystem and leaves major updates in individual pull requests. It opens at most five npm and two GitHub Actions version-update pull requests at a time. Review each update and its [dependency checks](verification.md#automated-dependency-checks) before merging; this configuration does not auto-approve or auto-merge updates.

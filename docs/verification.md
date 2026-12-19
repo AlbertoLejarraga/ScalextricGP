@@ -8,6 +8,12 @@
 - [`npm test`](../package.json) runs the offline assertions in [`tests/`](../tests) using Node.js 24's built-in test runner. It checks classic and multi-driver schedules, scoring and standings, and smoke-tests server rendering of the QR, icon, and slot dependencies. It does not start Next.js or verify browser interactions, hydration, server actions, or database integration.
 - The root diagnostics are not run by `npm test`. [`test_schedule.ts`](../test_schedule.ts) prints classic lineups and [`test_consecutive.ts`](../test_consecutive.ts) reports consecutive starts. [`test_variance.ts`](../test_variance.ts), [`test_explicit_consecutive.ts`](../test_explicit_consecutive.ts) and [`test_ideal_consecutive.ts`](../test_ideal_consecutive.ts) copy optimizer code and print observations about experimental ordering approaches.
 
+## Automated dependency checks
+
+The [dependency checks workflow](../.github/workflows/dependency-checks.yml) runs on pull requests, pushes to `main`, Mondays at 07:23 UTC, and manual dispatch. It uses [`.nvmrc`](../.nvmrc), installs from the lockfile with lifecycle scripts disabled, audits both the full and production dependency trees at `--audit-level=low`, and runs the offline tests and both typechecks. It does not build or start the application, use application secrets, or access Supabase.
+
+Full lint is intentionally not a CI check yet. The modernization baseline is 94 errors and 54 warnings; address that existing debt separately before making lint a CI requirement. Lint rules and local coverage are unchanged.
+
 ## Manual checks for behavior changes
 
 These checks use the app and can write records, results and avatar files or delete data. Use a dedicated test database and synthetic driver names/images, and obtain explicit approval before accessing Supabase. SQL execution, if needed to inspect or prepare a project, requires its own approval. No build is needed for this checklist.
