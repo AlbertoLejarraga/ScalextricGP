@@ -9,7 +9,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit --incremental false",
+    "typecheck:compat": "tsc6 --noEmit --incremental false"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",
@@ -38,10 +40,11 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^9",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
-    "typescript": "^5"
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }

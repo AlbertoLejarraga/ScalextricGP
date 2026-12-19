@@ -4,6 +4,7 @@
 
 - For docs-only changes, review the diff for scope, check Markdown links and paths, and compare behavioral claims against the cited source. `git diff --check` checks tracked diff whitespace; include new, untracked Markdown files in review as well.
 - [`npm run lint`](../package.json) runs ESLint with [`eslint.config.mjs`](../eslint.config.mjs). It checks code and does not verify scheduling behavior, database behavior or documentation links. Report lint only if it was run; a build or typecheck is not required by default.
+- [`npm run typecheck`](../package.json) runs native TypeScript 7 against [`tsconfig.json`](../tsconfig.json). `npm run typecheck:compat` checks the same project with TypeScript 6. Neither emits files or writes an incremental cache. See [local development](development.md#commands) for the compiler aliases.
 - There is no `npm test` script, configured test runner or assertion-based suite. The root diagnostics use classic `generateSchedule` with five teams of four drivers. [`test_schedule.ts`](../test_schedule.ts) prints lineups and [`test_consecutive.ts`](../test_consecutive.ts) reports consecutive starts. [`test_variance.ts`](../test_variance.ts), [`test_explicit_consecutive.ts`](../test_explicit_consecutive.ts) and [`test_ideal_consecutive.ts`](../test_ideal_consecutive.ts) compare experimental ordering approaches; they copy optimizer code and print observations. These scripts do not cover the multi-driver generator, scoring, server actions or database integration.
 
 ## Manual checks for behavior changes
