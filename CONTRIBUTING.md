@@ -14,6 +14,8 @@ The root `supabase/` SQL files include a base schema, migrations, and storage se
 
 ## Change workflow
 
+For coding agents, see [Agent workflow](docs/agents/workflow.md) for delegation, approvals, and verification.
+
 1. Confirm the task's acceptance criteria and identify the files in scope.
 2. Inspect relevant implementation, configuration, SQL, and documentation before editing.
 3. Make the smallest coherent change and keep documentation claims grounded in current code.

@@ -14,6 +14,11 @@
 
 For detailed contribution workflow and documentation-maintenance expectations, read [CONTRIBUTING.md](CONTRIBUTING.md). Use [docs/index.md](docs/index.md) to navigate project documentation.
 
+## Task guidance
+
+- For agent work, read the [workflow](docs/agents/workflow.md) and [roles](docs/agents/roles.md); see the [model policy](docs/agents/model-policy.md) for client configuration and validation. OpenCode defaults to the `sgp-orchestrator` primary; in Codex the root thread coordinates.
+- For pairing and scoring, read [src/lib/logic/AGENTS.md](src/lib/logic/AGENTS.md). For Supabase schema, migrations, or storage, read [supabase/AGENTS.md](supabase/AGENTS.md). Open these with repository tools when they are not already in context; discovery differs between clients.
+
 ## Repository map
 
 - `src/app/` contains the current Next.js routes.
