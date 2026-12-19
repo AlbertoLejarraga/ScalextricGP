@@ -1,4 +1,4 @@
-import { RaceParticipant, Team, TeamStats, PlayerStats, Race } from "@/types/database";
+import type { RaceParticipant, Team, TeamStats, PlayerStats, Race } from "@/types/database";
 
 /**
  * Calculates points for a given rank in a race of N players.

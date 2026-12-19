@@ -18,6 +18,6 @@ These are observations from the current source and SQL. Failure and concurrency 
 
 ## Verification and type coverage
 
-- There is no configured automated suite for scoring, persistence or multi-driver scheduling. See [verification](verification.md) for what the classic diagnostic scripts actually exercise.
+- The offline suite covers scheduling, scoring and basic UI dependency rendering. It does not exercise persistence, server actions or browser interactions. See [verification](verification.md) for the suite and the separate root diagnostics.
 - [`src/types/supabase.ts`](../src/types/supabase.ts) is empty and the [server client](../src/lib/supabase.ts) uses `createServerClient<any>`. [Handwritten types](../src/types/database.ts) omit the `drivers_per_team` and `total_races` config keys and have no global player row type. `RaceWithParticipants` uses `participants` while the live action returns `race_participants`. Some optional or non-null properties also differ from SQL nullability, so type declarations cannot verify the query shapes or deployed schema.
 - [Security and operations](security-and-operations.md) describes the policies and app boundaries visible in the repository. No claims are made here about the effective configuration of a deployed project, operational recovery or behavior under real event load.

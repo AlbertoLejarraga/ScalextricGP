@@ -24,7 +24,7 @@ For coding agents, see [Agent workflow](docs/agents/workflow.md) for delegation,
 
 File edits, lint/tests, and dependency installation or updates are permitted within the requested task scope. This does not authorize unrelated upgrades, builds, or remote operations.
 
-`npm run lint` is available. There is no `npm test` script or configured test runner. Root `test_*.ts` files are diagnostic experiments, not a configured test suite. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
+Use `npm test` for the offline Node.js suite and `npm run lint` for linting. The suite does not run the root `test_*.ts` diagnostic experiments or cover database and browser integration. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
 
 ## Git and approvals
 
