@@ -51,7 +51,7 @@ export function GlobalNav() {
                                  This implies persistence. 
                                  I'll add a lightweight fetch effect for the name if competitionId exists.
                              */}
-                            <CompetitionNameDisplay id={competitionId} />
+                            {competitionId && <CompetitionNameDisplay key={competitionId} id={competitionId} />}
                         </div>
                     </Link>
                 </div>
@@ -77,23 +77,29 @@ export function GlobalNav() {
 }
 
 // Helper to fetch/display name
-function CompetitionNameDisplay({ id }: { id: string | null }) {
+function CompetitionNameDisplay({ id }: { id: string }) {
     const [name, setName] = useState<string | null>(null)
 
     useEffect(() => {
-        if (!id) {
-            setName(null)
-            return
-        }
+        const controller = new AbortController()
 
         // Simple fetch to get competition name
         const fetchName = async () => {
             const { createClient } = await import('@/lib/supabase-client')
+            if (controller.signal.aborted) return
+
             const supabase = createClient()
-            const { data } = await supabase.from('competitions').select('name').eq('id', id).single()
-            if (data) setName(data.name)
+            const { data } = await supabase
+                .from('competitions')
+                .select('name')
+                .eq('id', id)
+                .abortSignal(controller.signal)
+                .single()
+
+            if (!controller.signal.aborted && data) setName(data.name)
         }
         fetchName()
+        return () => controller.abort()
     }, [id])
 
     if (!name) return null
