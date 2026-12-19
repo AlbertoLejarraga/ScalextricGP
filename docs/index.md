@@ -15,6 +15,7 @@ The application code remains the source of truth for current behavior.
 - [Security and operations](security-and-operations.md): access boundaries and project approvals.
 - [Verification](verification.md): available checks and manual scenarios.
 - [Known limitations](known-limitations.md): source-confirmed gaps and failure modes.
+- [Testing defect register](testing-defects.md): source-inspected regression-test targets awaiting follow-up.
 
 ## Agent workflow and local guidance
 
