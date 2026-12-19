@@ -17,7 +17,7 @@ The application uses Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase,
 
 ## Local development
 
-Prerequisites: Node.js and npm, access to a configured Supabase project, and the project's database schema, migrations, and storage setup applied appropriately. No specific Node.js version is pinned in this repository.
+Prerequisites: Node.js 24 LTS and npm, access to a configured Supabase project, and the project's database schema, migrations, and storage setup applied appropriately. Use `nvm use` to select the version in [`.nvmrc`](.nvmrc).
 
 Set these environment variables in your local environment:
 

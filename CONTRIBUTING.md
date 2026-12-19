@@ -8,7 +8,7 @@ All new repository prose must be in English. Existing UI text may be in another 
 
 ## Development setup
 
-Use Node.js and npm; the repository does not pin a Node.js version. `package-lock.json` is the dependency lockfile, so use npm. Local development needs the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` and a configured, reachable Supabase database. `npm run dev` is not an offline mode.
+Use Node.js 24 LTS and npm. Run `nvm use` to select the version in [`.nvmrc`](.nvmrc). `package-lock.json` is the dependency lockfile, so use npm. Local development needs the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` and a configured, reachable Supabase database. `npm run dev` is not an offline mode.
 
 The root `supabase/` SQL files include a base schema, migrations, and storage setup, but do not constitute complete database operations documentation. Inspect SQL and the destination project's state before recommending changes. Never access Supabase or execute remote SQL without explicit approval.
 
