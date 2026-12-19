@@ -28,6 +28,6 @@ Do not put secret values in source control or documentation. The application rea
 
 The SQL files under `supabase/` describe schema, migrations, and avatar storage setup. They are not a complete database operations guide. Review SQL and the target project's current state carefully before applying anything; do not execute SQL against a remote database blindly.
 
-Install dependencies with `npm ci` when setting up a local checkout, then start the development server with `npm run dev`. Use `npm run lint` for linting and `npm test` for the offline logic and UI dependency smoke tests.
+Install dependencies with `npm ci` when setting up a local checkout, then start the development server with `npm run dev`. Use `npm test` for offline Node/jsdom tests, `npm run test:ci` for coverage-gated tests and a JUnit report, and `npm run typecheck` / `npm run typecheck:compat` for TypeScript 7 / 6 checks. `npm run lint` runs the full ESLint configuration. See [Verification](docs/verification.md) for test scope, CI gates, and limitations; none of these test commands accesses Supabase.
 
 For repository guidance, see [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and the [documentation index](docs/index.md).

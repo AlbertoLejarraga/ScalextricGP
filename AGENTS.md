@@ -32,6 +32,6 @@ For detailed contribution workflow and documentation-maintenance expectations, r
 
 ## Checks
 
-- `npm run lint` is the available lint command.
-- `npm test` runs the assertion-based Node.js suite in `tests/`. Root `test_*.ts` files are diagnostic experiments and are not part of the suite.
-- Do not claim checks were run unless they were. No build or typecheck is required by default.
+- `npm run lint` runs the full ESLint configuration. The repository has an existing full-lint baseline; see [Verification](docs/verification.md) before interpreting its result.
+- `npm test` runs the offline Vitest suite; `npm run test:ci` adds coverage thresholds and JUnit output. See [Verification](docs/verification.md) for environments, scope, coverage gates, and CI limitations. Root `test_*.ts` diagnostics are not part of the suite.
+- `npm run typecheck` and `npm run typecheck:compat` run the TypeScript 7 and TypeScript 6 no-emit checks. Do not claim checks were run unless they were. No build is required by default.

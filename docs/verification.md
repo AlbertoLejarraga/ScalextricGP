@@ -1,18 +1,37 @@
 # Verification
 
-## Checks available in the repository
+## Automated test and coverage gates
 
-- For docs-only changes, review the diff for scope, check Markdown links and paths, and compare behavioral claims against the cited source. `git diff --check` checks tracked diff whitespace; include new, untracked Markdown files in review as well.
-- [`npm run lint`](../package.json) runs ESLint with [`eslint.config.mjs`](../eslint.config.mjs). It checks code and does not verify scheduling behavior, database behavior or documentation links. Report lint only if it was run; a build or typecheck is not required by default.
-- [`npm run typecheck`](../package.json) runs native TypeScript 7 against [`tsconfig.json`](../tsconfig.json). `npm run typecheck:compat` checks the same project with TypeScript 6. Neither emits files or writes an incremental cache. See [local development](development.md#commands) for the compiler aliases.
-- [`npm test`](../package.json) runs the offline assertions in [`tests/`](../tests) using Node.js 24's built-in test runner. It checks classic and multi-driver schedules, scoring and standings, and smoke-tests server rendering of the QR, icon, and slot dependencies. It does not start Next.js or verify browser interactions, hydration, server actions, or database integration.
-- The root diagnostics are not run by `npm test`. [`test_schedule.ts`](../test_schedule.ts) prints classic lineups and [`test_consecutive.ts`](../test_consecutive.ts) reports consecutive starts. [`test_variance.ts`](../test_variance.ts), [`test_explicit_consecutive.ts`](../test_explicit_consecutive.ts) and [`test_ideal_consecutive.ts`](../test_ideal_consecutive.ts) copy optimizer code and print observations about experimental ordering approaches.
+The test suite uses Vitest 5 with separate Node and jsdom projects ([configuration](../vitest.config.mts), [tests](../tests/)). `npm test` runs once without watch mode; `npm run test:watch` is the interactive local mode. `npm run test:ci` runs once with coverage, rejects focused tests (`--allowOnly=false`), and emits `test-results/junit.xml`.
+
+- **Node project:** scheduling and scoring logic, UI store, server actions through a Supabase test double, and a small UI dependency/render smoke test. These are unit/component tests; the action double does not establish actual database semantics.
+- **jsdom project:** selected setup, race entry, avatars, queue controls, standings, winner dialog, QR and store/component behavior through React Testing Library. jsdom is not a real browser or the Next.js request/navigation/hydration runtime.
+- **Not covered as integration behavior:** async Server Component pages, actual Next.js request runtime, browser navigation/hydration/layout, native file validation and serialization, real PNG exports, Supabase persistence/storage/RLS, and database concurrency or transaction atomicity. Avatar editor tests use an adapter that bypasses native file-input validation. No test establishes deployed behavior.
+
+The V8 coverage configuration includes application JavaScript/TypeScript under `src/` and excludes declaration files, `src/types/`, and the experimental `src/lib/pairing_solver.ts`. Zero-coverage production files remain in the report. It enforces global floors of 74% statements, 59% branches, 66% functions, and 74% lines, plus path-specific floors for scheduling logic, selected actions, `RaceInput`, and setup. The exact thresholds are in [`vitest.config.mts`](../vitest.config.mts). Thresholds are regression floors, not a measure of test quality or proof of untested behavior. A coverage percentage is a snapshot, not a permanent value; the measured modernization snapshot (December 19, 2026) contained 153 tests in 20 test files and measured 74.44% statements, 59.94% branches, 66.92% functions, and 74.50% lines across 44 reported source files.
+
+Generated `coverage/` and `test-results/` output is ignored by Git and ESLint. Root `test_*.ts` files are standalone diagnostics/experiments and are not discovered by Vitest.
+
+[`npm run typecheck`](../package.json) and [`npm run typecheck:compat`](../package.json) run TypeScript 7 and TypeScript 6 checks without emitting files or writing an incremental cache. See [Local development](development.md#commands).
+
+For docs-only changes, review scope and claim accuracy, check Markdown links and paths, and inspect whitespace (including new files). `git diff --check` checks tracked diff whitespace. `npm run lint` checks the configured source and test files but does not verify runtime behavior, database behavior, or Markdown links. The full lint command currently exits nonzero on the repository's existing debt; the December 19, 2026 measured baseline is 94 errors and 54 warnings. It is not a CI gate. No build or typecheck is required by default.
 
 ## Automated dependency checks
 
-The [dependency checks workflow](../.github/workflows/dependency-checks.yml) runs on pull requests, pushes to `main`, Mondays at 07:23 UTC, and manual dispatch. It uses [`.nvmrc`](../.nvmrc), installs from the lockfile with lifecycle scripts disabled, audits both the full and production dependency trees at `--audit-level=low`, and runs the offline tests and both typechecks. It does not build or start the application, use application secrets, or access Supabase.
+The [dependency checks workflow](../.github/workflows/dependency-checks.yml) runs on pull requests, pushes to `main`, Mondays at 07:23 UTC, and manual dispatch, without path filters. It has three stable jobs: `dependency-checks` installs from the lockfile with lifecycle scripts disabled and audits full and production dependency trees at `--audit-level=low`; `quality-tests` runs `npm run test:ci` and uploads coverage/JUnit artifacts for 14 days; `quality-types` runs TypeScript 7 and then TypeScript 6 if installation succeeded. It does not build or start the application, use application secrets, or access Supabase. These jobs run automatically but are not yet required checks in the repository's ruleset.
 
-Full lint is intentionally not a CI check yet. The modernization baseline is 94 errors and 54 warnings; address that existing debt separately before making lint a CI requirement. The preset versions changed, but the lint configuration was not relaxed and the final diagnostic counts match the pre-existing baseline.
+Full lint is intentionally not a CI check yet. The measured 94-error/54-warning baseline is tracked separately; address that existing debt before making full lint a required gate. Test and configuration lint can be run with scoped ESLint paths, but that does not make full lint pass.
+
+### Production deployment gates: pending owner activation
+
+The workflow alone does **not** protect production. At the time this documentation was prepared, the GitHub main ruleset had no required checks, and the repository account had write access but not admin access. No policy change or Vercel project configuration has been made here. An owner/admin must activate and verify the external settings:
+
+1. In GitHub, preserve existing rules and configure the mainline protection/ruleset to require the stable checks `quality-tests` and `quality-types`; also require `dependency-checks` as the security gate (recommended). Verify these exact check names appear for the intended PR/base and mainline commits. A PR merge check applies to its checked commit; independently verify checks on the resulting main commit before production promotion.
+2. In Vercel's **Deployment Checks** for `albertolejarragas-projects/scalextric-gp`, select the same GitHub checks for the production deployment target/promotion. Verify that a production deployment cannot receive production traffic/domain promotion until the selected checks pass for that deployment's commit. Do not assume preview deployments are blocked by a production-only gate.
+3. Confirm the Vercel Git integration's production branch and automatic alias/domain promotion behavior. Do not describe production as protected until an owner has verified both GitHub and Vercel settings in their authenticated consoles.
+4. Validate the gate with an authorized, controlled production-gate test or an isolated project. Do not create a real production deployment merely to test the setting without separate approval.
+
+If (and only if) an owner confirms Vercel Deployment Checks are unavailable for this project, the documented fallback is to configure the Vercel **Build Command** as `npm run test:ci && npm run build`, so a failing test gate prevents that build from succeeding. This command is not configured in the repository or verified in Vercel. Applying or validating it requires owner action and explicit build/deployment approval; it may run for previews as well as production depending on Vercel settings. Do not treat absence of console access as proof Deployment Checks are unavailable.
 
 ## Manual checks for behavior changes
 
