@@ -40,10 +40,13 @@ jobs:
         run: npm audit --omit=dev --audit-level=low
 
       - name: Run offline tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
 
       - name: Typecheck with TypeScript 7
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run typecheck
 
       - name: Typecheck with TypeScript 6
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run typecheck:compat

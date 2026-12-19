@@ -12,7 +12,7 @@
 
 The [dependency checks workflow](../.github/workflows/dependency-checks.yml) runs on pull requests, pushes to `main`, Mondays at 07:23 UTC, and manual dispatch. It uses [`.nvmrc`](../.nvmrc), installs from the lockfile with lifecycle scripts disabled, audits both the full and production dependency trees at `--audit-level=low`, and runs the offline tests and both typechecks. It does not build or start the application, use application secrets, or access Supabase.
 
-Full lint is intentionally not a CI check yet. The modernization baseline is 94 errors and 54 warnings; address that existing debt separately before making lint a CI requirement. Lint rules and local coverage are unchanged.
+Full lint is intentionally not a CI check yet. The modernization baseline is 94 errors and 54 warnings; address that existing debt separately before making lint a CI requirement. The preset versions changed, but the lint configuration was not relaxed and the final diagnostic counts match the pre-existing baseline.
 
 ## Manual checks for behavior changes
 
