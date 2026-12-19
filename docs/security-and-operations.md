@@ -1,0 +1,11 @@
+# Security and operations
+
+Scalextric GP is a private-use tournament app. The checked-in implementation does not authenticate operators or enforce per-competition ownership. The [cookie-aware server client](../src/lib/supabase.ts) and [browser client](../src/lib/supabase-client.ts) use the public Supabase URL and anon key; using a server action or a cookie adapter does not by itself authorize a caller. The QR opens the same live route with race controls as direct navigation.
+
+| Boundary | What the repository shows |
+| --- | --- |
+| Application tables | The [base schema](../supabase/schema.sql) and [global players migration](../supabase/migrations/01_global_players.sql) enable RLS with public `FOR ALL` policies using `USING (true)` and `WITH CHECK (true)`. Where table privileges are granted, those policies do not separate readers, organizers, competitions or profiles. Actual project grants, policies and any deployment-level access controls are not verified here. |
+| Avatars | [Storage SQL](../supabase/storage.sql) defines a public bucket and object SELECT and INSERT policies for `avatars` with no ownership check or authenticated-role restriction. It defines no UPDATE or DELETE policy for that bucket. The UI requests images, but [`uploadAvatar`](../src/actions/storage.ts) does not validate file content, MIME type or size itself; any additional storage limits depend on project configuration. A public URL is not private media storage. |
+| Mutation and history | Confirmation prompts and disabled buttons are UI safeguards. The server actions have no operator role check. Race result, roster deletion and avatar actions mutate the configured project; SQL cascades can remove historical results. Undo reopens a race; it is not a general rollback or audit log. |
+
+Keep actual keys and credentials out of tracked files, documentation, examples and logs. Use the public anon key with the app clients, never a service-role key. Verify which project the environment points to before a permitted run. Use a dedicated test database for write verification and obtain explicit approval before accessing Supabase, executing SQL or deploying. The [database notes](database.md) describe the files and data effects; there is no checked-in deployment or database recovery runbook.

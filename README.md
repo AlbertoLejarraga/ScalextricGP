@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Scalextric GP
 
-## Getting Started
+Scalextric GP is a private web application for managing Scalextric tournaments. It supports competition setup, race scheduling and result entry, and team and player standings.
 
-First, run the development server:
+## What the application includes
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Create competitions and configure teams and players.
+- Set up a competition and manage its race schedule.
+- Record race results, review live standings, and undo the last race.
+- View competition and player statistics, share leaderboard stories, and use player avatars and QR displays.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The main routes are `/` for competition creation and recent history, `/competition/[id]/setup` for setup, `/competition/[id]/live` for live competition management, `/stats` for statistics, and `/stats/[id]` for a player's statistics.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Technology
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The application uses Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase, and Zustand. It is an npm project; use `package-lock.json` and npm rather than another package manager.
 
-## Learn More
+## Local development
 
-To learn more about Next.js, take a look at the following resources:
+Prerequisites: Node.js and npm, access to a configured Supabase project, and the project's database schema, migrations, and storage setup applied appropriately. No specific Node.js version is pinned in this repository.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Set these environment variables in your local environment:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-## Deploy on Vercel
+Do not put secret values in source control or documentation. The application reads and writes Supabase data; `npm run dev` requires a reachable, configured database and is not an offline demo.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The SQL files under `supabase/` describe schema, migrations, and avatar storage setup. They are not a complete database operations guide. Review SQL and the target project's current state carefully before applying anything; do not execute SQL against a remote database blindly.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Install dependencies with `npm ci` when setting up a local checkout, then start the development server with `npm run dev`. The available lint command is `npm run lint`. There is no `npm test` script or configured test runner.
+
+For repository guidance, see [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and the [documentation index](docs/index.md).
