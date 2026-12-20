@@ -24,7 +24,7 @@ For coding agents, see [Agent workflow](docs/agents/workflow.md) for delegation,
 
 File edits, lint/tests, and dependency installation or updates are permitted within the requested task scope. This does not authorize unrelated upgrades, builds, or remote operations.
 
-Use `npm test` for the offline Node.js suite and `npm run lint` for linting. The suite does not run the root `test_*.ts` diagnostic experiments or cover database and browser integration. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
+Use `npm test` for the offline Vitest suite, `npm run test:ci` for its coverage-gated CI mode, and the two typecheck scripts for no-emit TypeScript checks. The suite does not run the root `test_*.ts` diagnostic experiments or cover real database and browser integration. See [Verification](docs/verification.md) for exact coverage and CI scope, and [Known limitations](docs/known-limitations.md) for gaps and accumulated test targets. No build or typecheck is required by default. Any build, including one triggered indirectly, requires explicit approval for that build; dependency-change permission does not override this requirement.
 
 ## Git and approvals
 
