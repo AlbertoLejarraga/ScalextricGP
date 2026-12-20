@@ -11,9 +11,9 @@ These are observations from the current source and SQL. Failure and concurrency 
 
 ## Data integrity and error handling
 
-- [`competition.ts`](../src/actions/competition.ts) uses separate requests to insert race rows, insert participants and update status/config. A failure can leave part of the schedule persisted. Starting again does not check for existing races, and the database does not make race order unique. Concurrent appends can choose the same starting index. Reordering uses multiple updates and does not inspect their error results; swaps are not atomic.
-- Some calls swallow or collapse errors: status writes on start and append and the local-row avatar sync are not checked; several reads fall back to empty data. [`uploadAndSetAvatar`](../src/actions/profile.ts) uploads before updating the profile, so a failed update can leave an unused storage object; there is no cleanup step. Name matching can merge distinct people with the same exact name or split a person across variant names.
-- The [team leaderboard](../src/components/Leaderboard.tsx) renders an average using `races_played || 1`, but the team aggregator does not provide `races_played`. The displayed value therefore equals total points formatted to one decimal. The global profile card sums `result_points` without adding `extra_point`, so it can differ from competition standings.
+- The database does not make race order unique. Queue reordering uses multiple writes and is not atomic. See the [tournament rules](domain.md#changing-the-queue) for scheduling behavior.
+- Several reads fall back to empty data. [`uploadAndSetAvatar`](../src/actions/profile.ts) uploads before updating the profile, so a failed update can leave an unused storage object; there is no cleanup step. Name matching can merge distinct people with the same exact name or split a person across variant names.
+- The global profile card sums `result_points` without adding `extra_point`, so it can differ from competition standings.
 
 ## Verification and type coverage
 
