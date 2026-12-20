@@ -2,10 +2,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type * as competitionActions from '@/actions/competition'
+import type { uploadAvatar } from '@/actions/storage'
 import SetupPage from '@/app/competition/[id]/setup/page'
 import type { Player, Team } from '@/types/database'
 
-const { actions, push } = vi.hoisted(() => ({
+const { actions, push, upload } = vi.hoisted(() => ({
     actions: {
         addTeam: vi.fn<typeof competitionActions.addTeam>(),
         addPlayer: vi.fn<typeof competitionActions.addPlayer>(),
@@ -17,10 +18,11 @@ const { actions, push } = vi.hoisted(() => ({
         removePlayer: vi.fn<typeof competitionActions.removePlayer>(),
     },
     push: vi.fn<(href: string) => void>(),
+    upload: vi.fn<typeof uploadAvatar>(),
 }))
 
 vi.mock('@/actions/competition', () => actions)
-vi.mock('@/actions/storage', () => ({ uploadAvatar: vi.fn() }))
+vi.mock('@/actions/storage', () => ({ uploadAvatar: upload }))
 vi.mock('next/navigation', () => ({
     useParams: () => ({ id: 'competition-setup' }),
     useRouter: () => ({ push }),
@@ -207,4 +209,38 @@ test('adds the returned player only to the chosen team and updates eligibility a
     await waitFor(() => expect(redCard.queryByText(addedPlayer.name)).not.toBeInTheDocument())
     expect(actions.removePlayer).toHaveBeenCalledExactlyOnceWith(addedPlayer.id)
     expect(startButton()).toBeEnabled()
+})
+
+test('keeps the name, number and selected avatar when adding a pilot fails, then allows a retry', async () => {
+    const user = userEvent.setup()
+    const added = { id: 'eli', name: 'Eli', number: '24', avatar_url: '/avatars/eli.png' }
+    upload.mockResolvedValue(added.avatar_url)
+    actions.addPlayer.mockRejectedValueOnce(new Error('Could not add the pilot')).mockResolvedValueOnce(added)
+    render(<SetupPage />)
+    await screen.findByText('Red Rockets')
+    const redTeam = teamCard('Red Rockets')
+    const name = redTeam.getByPlaceholderText('Nombre')
+    const number = redTeam.getByPlaceholderText('#')
+    const file = new File(['avatar'], 'eli.png', { type: 'image/png' })
+    const input = redTeam.getByLabelText('Avatar del nuevo piloto')
+    await user.type(name, added.name)
+    await user.type(number, added.number)
+    await user.upload(input, file)
+    await user.click(redTeam.getByRole('button', { name: 'Añadir' }))
+
+    expect(await screen.findByText('Could not add the pilot')).toBeInTheDocument()
+    expect(name).toHaveValue(added.name)
+    expect(number).toHaveValue(added.number)
+    expect(redTeam.getByText(file.name)).toBeInTheDocument()
+    expect(redTeam.queryByText(added.name)).not.toBeInTheDocument()
+
+    await user.click(redTeam.getByRole('button', { name: 'Añadir' }))
+    expect(await redTeam.findByText(added.name)).toBeInTheDocument()
+    expect(actions.addPlayer.mock.calls).toEqual([
+        [red.id, added.name, added.number, added.avatar_url],
+        [red.id, added.name, added.number, added.avatar_url],
+    ])
+    expect(name).toHaveValue('')
+    expect(number).toHaveValue('')
+    expect(screen.queryByText('Could not add the pilot')).not.toBeInTheDocument()
 })
