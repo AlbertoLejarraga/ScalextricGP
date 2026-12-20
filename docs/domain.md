@@ -8,6 +8,7 @@ Let `P` be the number of drivers on each team and `D` the number each team field
 
 - **Setup defaults:** Two drivers per team and nine initial races. The buttons offer one or two drivers per team and 3, 6, 9 or 12 initial races. Choosing classic sets the displayed count to `P²` for the current roster (or nine if empty); choosing two drivers resets it to nine.
 - **Action defaults:** `startCompetition` takes the first truthy value from explicit options, the corresponding stored config, and its fallback: `1` for `drivers_per_team`; nine for `total_races` if `D = 2`, otherwise `P²`. It writes the resolved values to `config`. Classic generates `P²` races regardless of the requested/stored race count.
+- **Starting:** The competition must still be in `setup` with no existing races. The database validates each grid against the current rosters, then saves the races, participants and transition to `active` as one operation. The resolved settings are merged into the config read under the competition lock; other keys are preserved.
 
 [`pairing.ts`](../src/lib/logic/pairing.ts) implements both formats:
 
@@ -20,7 +21,7 @@ For classic, `optimizeScheduleOrder` reorders the generated lineups without chan
 
 ### Changing the queue
 
-- [`addExtraRound`](../src/actions/competition.ts) appends `P` pending races after the highest existing `order_index` and attempts to set the competition to `active`. It does not change `config.total_races`. Classic independently shuffles each roster so every driver appears once in the round; it does not check previous matchups or optimize the join. Multi-driver starts the rotation at the previous max index; it continues the original sequence when lineups are intact and have not been reordered. Any full appended cycle still gives each driver `D` starts with unchanged valid rosters.
+- [`addExtraRound`](../src/actions/competition.ts) requires an `active` or `finished` competition with existing races. It appends `P` pending races and sets the competition to `active` in one operation without changing config. If the highest existing `order_index` changes after the action reads it, the append is rejected and the operator can retry. Classic independently shuffles each roster so every driver appears once in the round; it does not check previous matchups or optimize the join. Multi-driver starts the rotation at the previous max index; it continues the original sequence when lineups are intact and have not been reordered. Any full appended cycle still gives each driver `D` starts with unchanged valid rosters.
 - `reorganizePendingRaces` applies the classic order heuristic to existing lineups only when no race is finished. In multi-driver mode the action returns success without changing order, even when the button is shown.
 - [`UpNextPreview`](../src/components/UpNextPreview.tsx) offers move controls on races after the featured next one. `moveRaceOrder` swaps adjacent **pending** entries, skipping finished rows. The action itself has no format restriction or special protection for the current race; manual swaps can disrupt the generated rest pattern.
 
