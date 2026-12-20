@@ -2,14 +2,14 @@
 
 import { useRef } from 'react'
 import { toPng } from 'html-to-image'
-import { Player, Team, PlayerStats } from "@/types/database"
+import type { Player, Team, PlayerStats } from "@/types/database"
 import { Share2, Download, Trophy, Target, Zap, Users } from 'lucide-react'
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 interface PilotCardProps {
-    player: Player;
-    team: Team;
+    player: Pick<Player, 'name' | 'number' | 'avatar_url'>;
+    team: Pick<Team, 'name' | 'color'>;
     stats: PlayerStats;
 }
 

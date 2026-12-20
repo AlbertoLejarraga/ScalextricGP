@@ -61,7 +61,7 @@ test('renders team positions, points and wins in standings order and passes team
 })
 
 test('renders only the pilot table header when there are no standings', () => {
-    render(<PlayerLeaderboard stats={[]} />)
+    render(<PlayerLeaderboard stats={[]} teams={[]} />)
     const table = within(screen.getByRole('table'))
     expect(table.getByRole('columnheader', { name: 'PILOTO' })).toBeInTheDocument()
     expect(table.getAllByRole('row')).toHaveLength(1)
@@ -70,7 +70,10 @@ test('renders only the pilot table header when there are no standings', () => {
 })
 
 test('ranks pilots, formats averages, shows the streak at three wins and passes export metadata', () => {
-    render(<PlayerLeaderboard stats={pilots} {...competition} />)
+    render(<PlayerLeaderboard stats={pilots} teams={[
+        { id: 'blue', name: 'Blue Comets', color: '#0000ff' },
+        { id: 'red', name: 'Red Rockets', color: '#ff0000' },
+    ]} {...competition} />)
 
     const [ada, bea] = within(screen.getByRole('table')).getAllByRole('row').slice(1)
     const scoringCells = (row: HTMLElement) => {
@@ -87,10 +90,19 @@ test('ranks pilots, formats averages, shows the streak at three wins and passes 
     expect(exportPilot).toHaveBeenCalledTimes(2)
     expect(exportPilot).toHaveBeenCalledWith(expect.objectContaining({
         player: { name: 'Ada', avatar_url: '/avatars/ada.png', number: '7' },
+        team: { name: 'Red Rockets', color: '#ff0000' },
         stats: pilots[0],
     }))
     expect(exportPilot).toHaveBeenCalledWith(expect.objectContaining({
         player: { name: 'Bea', avatar_url: undefined, number: '12' },
+        team: { name: 'Blue Comets', color: '#0000ff' },
         stats: pilots[1],
+    }))
+})
+
+test('uses neutral card branding when the driver team cannot be found', () => {
+    render(<PlayerLeaderboard stats={[pilots[0]]} teams={[]} />)
+    expect(exportPilot).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        team: { name: 'SCALEXTRIC', color: '#ffffff' },
     }))
 })
