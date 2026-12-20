@@ -208,6 +208,13 @@ describe('reorganizePendingRaces', () => {
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
+    test('does not attempt to reorder when the competition configuration cannot be read', async () => {
+        db.queue(fail('competitions', 'select', 'read unavailable'))
+        await expect(reorganizePendingRaces(competitionId)).rejects.toThrow('Failed to fetch competition config')
+        expect(db.calls).toHaveLength(1)
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
     test('rejects a classic queue containing any finished race', async () => {
         db.queue(configRead(1), respond('races', 'select', [...races.slice(0, -1), { ...races[3], status: 'finished' } satisfies QueueRace]))
 
@@ -257,6 +264,17 @@ describe('reorganizePendingRaces', () => {
         }
         expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(competitionPath)
     })
+
+    test('reports a failed race-order write without revalidating as a success', async () => {
+        db.queue(
+            configRead(1), respond('races', 'select', races), respond('race_participants', 'select', links),
+            respond('teams', 'select', teams),
+            respond('races', 'update'), fail('races', 'update', 'write unavailable'),
+            respond('races', 'update'), respond('races', 'update'),
+        )
+        await expect(reorganizePendingRaces(competitionId)).rejects.toThrow('Failed to reorganize race order')
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
 })
 
 describe('moveRaceOrder', () => {
@@ -303,6 +321,13 @@ describe('moveRaceOrder', () => {
 
         await expect(moveRaceOrder(competitionId, 'race-b', 'up')).rejects.toThrow('Failed to fetch races')
 
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test.each([0, 1])('fails without revalidating if swap write %i returns an error', async failedWrite => {
+        db.queue(respond('races', 'select', pending), ...[0, 1].map(index => index === failedWrite
+            ? fail('races', 'update', 'write unavailable') : respond('races', 'update')))
+        await expect(moveRaceOrder(competitionId, 'race-b', 'up')).rejects.toThrow('Failed to move race in the queue')
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })
