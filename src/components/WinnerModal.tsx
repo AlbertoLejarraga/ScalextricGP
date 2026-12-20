@@ -5,42 +5,43 @@ import confetti from 'canvas-confetti'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Trophy } from 'lucide-react'
 
-export function WinnerModal({
-    isOpen,
-    winnerName,
-    teamColor
-}: {
-    isOpen: boolean,
-    winnerName: string,
-    teamColor: string
-}) {
-    const [open, setOpen] = useState(isOpen);
+type WinnerDetails = { winnerName: string; teamColor: string };
+
+export function WinnerModal({ isOpen, ...winner }: WinnerDetails & { isOpen: boolean }) {
+    return isOpen ? <WinnerDialog {...winner} /> : null;
+}
+
+function WinnerDialog({ winnerName, teamColor }: WinnerDetails) {
+    const [open, setOpen] = useState(true);
 
     useEffect(() => {
-        setOpen(isOpen);
-        if (isOpen) {
-            const duration = 5 * 1000;
-            const animationEnd = Date.now() + duration;
-            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+        if (!open) return;
 
-            const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+        const duration = 5 * 1000;
+        const animationEnd = Date.now() + duration;
+        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
 
-            const interval: any = setInterval(function () {
-                const timeLeft = animationEnd - Date.now();
+        const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
-                if (timeLeft <= 0) {
-                    return clearInterval(interval);
-                }
+        const interval = setInterval(() => {
+            const timeLeft = animationEnd - Date.now();
 
-                const particleCount = 50 * (timeLeft / duration);
+            if (timeLeft <= 0) {
+                clearInterval(interval);
+                return;
+            }
 
-                confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
-                confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
-            }, 250);
+            const particleCount = 50 * (timeLeft / duration);
 
-            return () => clearInterval(interval);
-        }
-    }, [isOpen])
+            confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
+            confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
+        }, 250);
+
+        return () => {
+            clearInterval(interval);
+            confetti.reset();
+        };
+    }, [open]);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -54,7 +55,7 @@ export function WinnerModal({
                     </DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4 w-full">
-                    <p className="text-neutral-400">Y el ganador es...</p>
+                    <DialogDescription className="text-neutral-400">Y el ganador es...</DialogDescription>
                     <div className="text-5xl font-black tracking-tighter" style={{ color: teamColor, textShadow: `0 0 20px ${teamColor}40` }}>
                         {winnerName}
                     </div>
