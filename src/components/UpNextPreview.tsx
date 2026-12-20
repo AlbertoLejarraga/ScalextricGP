@@ -36,7 +36,7 @@ export function UpNextPreview({
         const now = new Date()
         const totalMinutes = (index + 1) * raceDuration
         const est = new Date(now.getTime() + totalMinutes * 60000)
-        return est.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        return Number.isNaN(est.getTime()) ? '—' : est.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
 
     return (

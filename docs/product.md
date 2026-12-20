@@ -2,6 +2,8 @@
 
 Scalextric GP manages in-person slot-car tournaments. The operator sets up teams and drivers, generates a race queue, and manually records finishing positions and bonuses. The app calculates standings from those results. Its clock shows local time and its queue times are estimates; the app does not time the cars or detect the fastest lap.
 
+Queue estimates use the last valid minutes-per-race value (five minutes by default, with a minimum of 0.1). An empty or invalid edit does not replace that value. An estimate that cannot be represented as a time is shown as a dash.
+
 | Screen | What you can do |
 | --- | --- |
 | `/` ([source](../src/app/page.tsx)) | Name a new competition or reopen one of the ten most recently created. History links use the saved competition status to choose setup or live. |

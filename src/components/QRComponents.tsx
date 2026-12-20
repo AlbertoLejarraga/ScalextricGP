@@ -1,12 +1,14 @@
 'use client'
 
-import { useUIStore } from "@/store/ui-store"
-import { QrCode, Eye, EyeOff } from "lucide-react"
+import { isValidRaceDuration, minRaceDuration, useUIStore } from "@/store/ui-store"
+import { QrCode } from "lucide-react"
+import { useState } from "react"
 import { PersistentQR } from "./PersistentQR"
 import { Button } from "./ui/button"
 
 export function QRToggle() {
     const { isQRVisible, toggleQR, raceDuration, setRaceDuration } = useUIStore()
+    const [draftDuration, setDraftDuration] = useState<string | null>(null)
 
     return (
         <div className="flex items-center gap-1 sm:gap-4 bg-white/5 p-1 rounded-lg border border-white/10">
@@ -14,10 +16,16 @@ export function QRToggle() {
                 <span className="text-neutral-400 sm:inline text-[10px] font-black uppercase tracking-wider hidden xs:inline">MIN/CARRERA</span>
                 <input
                     type="number"
+                    aria-label="Minutos por carrera"
+                    aria-invalid={draftDuration !== null && !isValidRaceDuration(Number(draftDuration))}
                     step="0.1"
-                    min="0.1"
-                    value={raceDuration}
-                    onChange={(e) => setRaceDuration(parseFloat(e.target.value) || 0)}
+                    min={minRaceDuration}
+                    value={draftDuration ?? raceDuration}
+                    onChange={({ currentTarget }) => {
+                        setDraftDuration(currentTarget.value)
+                        setRaceDuration(currentTarget.valueAsNumber)
+                    }}
+                    onBlur={() => setDraftDuration(null)}
                     className="w-12 h-7 bg-black/40 border border-neutral-700 rounded text-center text-xs font-bold text-white focus:outline-none focus:border-blue-500 transition-colors"
                 />
             </div>

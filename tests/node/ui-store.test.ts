@@ -17,3 +17,10 @@ test('toggles QR visibility both ways and stores the configured duration', () =>
     toggleQR()
     expect(useUIStore.getState()).toMatchObject({ isQRVisible: true, raceDuration: 3.5 })
 })
+
+test.each([NaN, Infinity, -Infinity, -2, 0, 0.05])('keeps the previous duration when given %s', invalid => {
+    const { setRaceDuration } = useUIStore.getState()
+    setRaceDuration(0.1)
+    setRaceDuration(invalid)
+    expect(useUIStore.getState().raceDuration).toBe(0.1)
+})
