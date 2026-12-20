@@ -67,6 +67,7 @@ export interface TeamStats {
     team_name: string
     team_color: string
     total_points: number
+    average_points: number
     wins: number         // 1st places
     seconds: number      // 2nd places
     thirds: number       // 3rd places

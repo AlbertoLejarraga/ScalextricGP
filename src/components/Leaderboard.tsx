@@ -1,4 +1,4 @@
-import { TeamStats } from "@/types/database";
+import type { TeamStats } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
@@ -10,7 +10,7 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                 <CardTitle className="text-white">Clasificación en Vivo</CardTitle>
             </CardHeader>
             <CardContent>
-                <LeaderboardStoryDialog stats={stats as any} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
+                <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
                 <Table>
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">
@@ -40,7 +40,7 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                                     {s.wins}
                                 </TableCell>
                                 <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs">
-                                    {(s.total_points / ((s as any).races_played || 1)).toFixed(1)}
+                                    {s.average_points.toFixed(1)}
                                 </TableCell>
                             </TableRow>
                         ))}
