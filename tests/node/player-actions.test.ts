@@ -21,6 +21,7 @@ const driverNumber = '07'
 const existingAvatar = 'https://example.test/avatars/old.png'
 const newAvatar = 'https://example.test/avatars/new.png'
 const existingProfile = { id: globalId, avatar_url: existingAvatar } satisfies Pick<Player, 'id' | 'avatar_url'>
+const uniqueViolation = { code: '23505', message: 'duplicate global name' }
 
 let db: ReturnType<typeof createSupabaseDouble>
 
@@ -60,7 +61,7 @@ describe('updateGlobalPlayerAvatar', () => {
     test('updates the global row and all linked local rows, then revalidates the views', async () => {
         db.queue(respond('global_players', 'update'), respond('players', 'update'))
 
-        await updateGlobalPlayerAvatar(globalId, newAvatar)
+        await expect(updateGlobalPlayerAvatar(globalId, newAvatar)).resolves.toStrictEqual({ success: true })
 
         expect(db.calls).toStrictEqual([
             {
@@ -82,6 +83,18 @@ describe('updateGlobalPlayerAvatar', () => {
 
         expect(db.calls).toHaveLength(1)
         expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('reports partial success when the global update succeeds but syncing local avatars fails', async () => {
+        db.queue(respond('global_players', 'update'), fail('players', 'update', 'write unavailable'))
+        await expect(updateGlobalPlayerAvatar(globalId, newAvatar)).resolves.toStrictEqual({
+            success: false,
+            message: 'El avatar del perfil se guardó, pero no se sincronizó con las competiciones.',
+        })
+        expect(db.calls.map(({ table, payload }) => [table, payload])).toStrictEqual([
+            ['global_players', { avatar_url: newAvatar }], ['players', { avatar_url: newAvatar }],
+        ])
+        expect(revalidatePath).toHaveBeenCalledWith(`/stats/${globalId}`)
     })
 })
 
@@ -110,6 +123,12 @@ describe('addPlayer', () => {
         expectLocalPlayerInsert(newAvatar)
     })
 
+    test('does not insert a local driver if changing the existing avatar fails', async () => {
+        db.queue(respond('global_players', 'select', existingProfile), fail('global_players', 'update', 'write unavailable'))
+        await expect(addPlayer(teamId, driverName, driverNumber, newAvatar)).rejects.toThrow('Failed to update global player avatar')
+        expect(db.calls.every(call => call.table === 'global_players')).toBe(true)
+    })
+
     test('creates a new global identity with the supplied avatar and links its returned ID', async () => {
         db.queue(respond('global_players', 'select'), respond('global_players', 'insert', { id: globalId }))
         const row = queueLocalPlayer(newAvatar)
@@ -124,23 +143,32 @@ describe('addPlayer', () => {
         expectLocalPlayerInsert(newAvatar)
     })
 
-    test('retries the global name lookup after a 23505 insert error and uses the returned ID', async () => {
-        const uniqueViolation = { code: '23505', message: 'duplicate global name' }
+    test('inherits the avatar of a concurrently created profile when no avatar was supplied', async () => {
         db.queue(
             respond('global_players', 'select'),
             { table: 'global_players', operation: 'insert', response: { data: null, error: uniqueViolation } },
-            respond('global_players', 'select', { id: globalId }),
+            respond('global_players', 'select', existingProfile),
         )
-        const row = queueLocalPlayer(newAvatar)
+        const row = queueLocalPlayer(existingAvatar)
 
-        await expect(addPlayer(teamId, driverName, driverNumber, newAvatar)).resolves.toStrictEqual(row)
+        await expect(addPlayer(teamId, driverName, driverNumber)).resolves.toStrictEqual(row)
 
         expect(db.calls[2]).toMatchObject({
-            columns: expect.stringContaining('id'),
+            columns: 'id, avatar_url',
             filters: [['name', driverName]],
             single: true,
         })
-        expectLocalPlayerInsert(newAvatar)
+        expectLocalPlayerInsert(existingAvatar)
+    })
+
+    test('reports a failed concurrent profile lookup instead of creating an unlinked local driver', async () => {
+        db.queue(
+            respond('global_players', 'select'),
+            { table: 'global_players', operation: 'insert', response: { data: null, error: uniqueViolation } },
+            fail('global_players', 'select', 'read unavailable'),
+        )
+        await expect(addPlayer(teamId, driverName, driverNumber)).rejects.toThrow('Failed to find the newly created global player')
+        expect(db.calls).toHaveLength(3)
     })
 
     test('does not insert the local player when global creation fails for another reason', async () => {
