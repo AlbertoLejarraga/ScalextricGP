@@ -147,48 +147,38 @@ export async function removePlayer(playerId: string) {
 export async function addPlayer(teamId: string, name: string, number: string, avatarUrl?: string) {
     const supabase = await createClient()
 
-    // 1. Ensure Global Player exists (Find or Create)
-    // We try to find first
-    let globalId = null;
-
-    // Check if exists
     const { data: existingGlobal } = await supabase
         .from('global_players')
         .select('id, avatar_url')
         .eq('name', name)
         .single()
+    let reusedProfile = existingGlobal
+    let globalId = existingGlobal?.id
 
-    if (existingGlobal) {
-        globalId = existingGlobal.id
-        // If we provided a new avatar, update the global one? Or keep existing?
-        // User request: "Using the id... to view stats... avatar must appear"
-        // Let's update avatar if provided and global is empty, or overwrite?
-        // Let's overwrite to keep it fresh if user explicitly uploaded one.
-        if (avatarUrl) {
-            await supabase.from('global_players').update({ avatar_url: avatarUrl }).eq('id', globalId)
-        } else if (existingGlobal.avatar_url && !avatarUrl) {
-            // Inherit avatar if we didn't provide one
-            avatarUrl = existingGlobal.avatar_url
-        }
-    } else {
-        // Create new
+    if (!existingGlobal) {
         const { data: newGlobal, error: createError } = await supabase
             .from('global_players')
             .insert({ name, avatar_url: avatarUrl })
             .select()
             .single()
 
-        if (createError) {
-            // Handle race condition if created concurrently
-            if (createError.code === '23505') { // Unique violation
-                const { data: retry } = await supabase.from('global_players').select('id').eq('name', name).single()
-                globalId = retry?.id
-            } else {
-                throw new Error('Error creating global player: ' + createError.message)
-            }
+        if (createError?.code === '23505') {
+            const { data: retry, error: retryError } = await supabase
+                .from('global_players').select('id, avatar_url').eq('name', name).single()
+            if (retryError || !retry) throw new Error('Failed to find the newly created global player')
+            reusedProfile = retry
+            globalId = retry.id
+        } else if (createError || !newGlobal) {
+            throw new Error('Error creating global player' + (createError ? ': ' + createError.message : ''))
         } else {
             globalId = newGlobal.id
         }
+    }
+
+    if (avatarUrl && reusedProfile) {
+        const { error: avatarError } = await supabase
+            .from('global_players').update({ avatar_url: avatarUrl }).eq('id', globalId)
+        if (avatarError) throw new Error('Failed to update global player avatar: ' + avatarError.message)
     }
 
     // 2. Create Competition Player linked to Global
@@ -198,7 +188,7 @@ export async function addPlayer(teamId: string, name: string, number: string, av
             team_id: teamId,
             name,
             number,
-            avatar_url: avatarUrl,
+            avatar_url: avatarUrl || reusedProfile?.avatar_url || undefined,
             global_player_id: globalId
         })
         .select()
@@ -208,6 +198,31 @@ export async function addPlayer(teamId: string, name: string, number: string, av
     // We don't easily know competition ID here for revalidation without extra query, 
     // but usually this is called in a context where we verify.
     return data
+}
+
+type ScheduleRoster = { id: string; players: { id: string }[] }
+
+function sortScheduleRosters(teams: ScheduleRoster[]) {
+    teams.sort((a, b) => a.id.localeCompare(b.id))
+    teams.forEach(team => team.players.sort((a, b) => a.id.localeCompare(b.id)))
+}
+
+function toScheduleGrids(schedule: UniversalSchedule, teams: ScheduleRoster[]) {
+    return schedule.map(grid => grid.map(({ teamIndex, playerIndex }) => ({
+        team_id: teams[teamIndex].id,
+        player_id: teams[teamIndex].players[playerIndex].id,
+    })))
+}
+
+function assertScheduleWrite(
+    { data, error }: { data: unknown; error: { code: string; message: string } | null },
+    failureMessage: string
+) {
+    if (error?.code === 'PGS06') {
+        throw new Error('La base de datos tiene activa la restricción de 1 piloto por escudería. Por favor ejecuta la migración 02 en el panel de Supabase.')
+    }
+    if (error) throw new Error(`${failureMessage}: ${error.message}`)
+    if (data !== true) throw new Error(failureMessage)
 }
 
 export async function startCompetition(
@@ -226,15 +241,17 @@ export async function startCompetition(
     if (cErr) throw new Error('Error al obtener la competición: ' + cErr.message)
 
     const driversPerTeam = options?.driversPerTeam || comp?.config?.drivers_per_team || 1
+    if (!Number.isInteger(driversPerTeam) || driversPerTeam < 1) throw new Error('Invalid drivers per team')
 
     // 1. Fetch Teams & Players
-    const { data: teams, error: tErr } = await supabase
+    const { data: rosterRows, error: tErr } = await supabase
         .from('teams')
         .select('id, players(id)')
         .eq('competition_id', competitionId)
 
-    if (tErr || !teams) throw new Error('Error al obtener escuderías')
+    if (tErr || !rosterRows) throw new Error('Error al obtener escuderías')
 
+    const teams: ScheduleRoster[] = rosterRows
     const numTeams = teams.length
     if (numTeams < 2) throw new Error('Se necesitan al menos 2 escuderías para iniciar el torneo')
 
@@ -254,6 +271,7 @@ export async function startCompetition(
     }
 
     const requestedRaces = options?.totalRaces || comp?.config?.total_races || (driversPerTeam === 2 ? 9 : playersPerTeam * playersPerTeam)
+    if (!Number.isInteger(requestedRaces) || requestedRaces < 1) throw new Error('Invalid total race count')
 
     // 2. Generate Schedule
     let universalSchedule: UniversalSchedule
@@ -273,68 +291,14 @@ export async function startCompetition(
         scheduleType = type
     }
 
-    // 3. Insert Races
-    const racesToInsert = universalSchedule.map((_, idx) => ({
-        competition_id: competitionId,
-        order_index: idx + 1,
-        status: 'pending'
-    }))
-
-    const { data: createdRaces, error: rErr } = await supabase
-        .from('races')
-        .insert(racesToInsert)
-        .select('id, order_index')
-        .order('order_index')
-
-    if (rErr || !createdRaces) throw new Error('Error al crear las carreras: ' + rErr?.message)
-
-    // 4. Insert Participants
-    teams.sort((a, b) => a.id.localeCompare(b.id))
-    teams.forEach(t => {
-        // @ts-ignore
-        t.players.sort((a, b) => a.id.localeCompare(b.id))
+    sortScheduleRosters(teams)
+    const result = await supabase.rpc('write_competition_schedule', {
+        p_competition_id: competitionId,
+        p_schedule: toScheduleGrids(universalSchedule, teams),
+        p_drivers_per_team: driversPerTeam,
+        p_total_races: requestedRaces,
     })
-
-    const participantsToInsert: any[] = []
-
-    createdRaces.forEach((race) => {
-        const raceLayout = universalSchedule[race.order_index - 1]
-        raceLayout.forEach(({ teamIndex, playerIndex }) => {
-            const team = teams[teamIndex]
-            // @ts-ignore
-            const player = team.players[playerIndex]
-
-            participantsToInsert.push({
-                race_id: race.id,
-                team_id: team.id,
-                player_id: player.id
-            })
-        })
-    })
-
-    const { error: pErr } = await supabase
-        .from('race_participants')
-        .insert(participantsToInsert)
-
-    if (pErr) {
-        if (pErr.message.includes('race_participants_race_id_team_id_key') || pErr.message.includes('unique')) {
-            throw new Error('La base de datos tiene activa la restricción de 1 piloto por escudería. Por favor ejecuta la migración 02 en el panel de Supabase.')
-        }
-        throw new Error('Error al insertar participantes: ' + pErr.message)
-    }
-
-    // 5. Update Competition Status and Config
-    await supabase
-        .from('competitions')
-        .update({
-            status: 'active',
-            config: {
-                ...(comp?.config || {}),
-                drivers_per_team: driversPerTeam,
-                total_races: requestedRaces
-            }
-        })
-        .eq('id', competitionId)
+    assertScheduleWrite(result, 'Error al iniciar el torneo')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true, warning: scheduleType === 'best-effort' ? 'Imperfect Schedule' : null }
@@ -344,12 +308,13 @@ export async function reorganizePendingRaces(competitionId: string) {
     const supabase = await createClient()
 
     // 0. Check Competition Config
-    const { data: comp } = await supabase
+    const { data: comp, error: configError } = await supabase
         .from('competitions')
         .select('config')
         .eq('id', competitionId)
         .single()
 
+    if (configError) throw new Error('Failed to fetch competition config')
     const driversPerTeam = comp?.config?.drivers_per_team || 1
     if (driversPerTeam > 1) {
         // Multi-driver races are already generated with optimal periodic stagger (max consecutive <= 2).
@@ -445,7 +410,8 @@ export async function reorganizePendingRaces(competitionId: string) {
         supabase.from('races').update({ order_index: index + 1 }).eq('id', id)
     )
 
-    await Promise.all(promises)
+    const writes = await Promise.all(promises)
+    if (writes.some(({ error }) => error)) throw new Error('Failed to reorganize race order')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
@@ -455,43 +421,44 @@ export async function addExtraRound(competitionId: string) {
     const supabase = await createClient()
 
     // 0. Fetch Competition Config
-    const { data: comp } = await supabase
+    const { data: comp, error: cErr } = await supabase
         .from('competitions')
         .select('config')
         .eq('id', competitionId)
         .single()
 
-    const driversPerTeam = comp?.config?.drivers_per_team || 1
+    if (cErr || !comp) throw new Error(`Failed to fetch competition config${cErr ? ': ' + cErr.message : ''}`)
+    const driversPerTeam = comp.config?.drivers_per_team || 1
+    if (!Number.isInteger(driversPerTeam) || driversPerTeam < 1) throw new Error('Invalid drivers per team')
 
     // 1. Fetch Teams & Players
-    const { data: teams, error: tErr } = await supabase
+    const { data: rosterRows, error: tErr } = await supabase
         .from('teams')
         .select('id, players(id)')
         .eq('competition_id', competitionId)
 
-    if (tErr || !teams) throw new Error('Failed to fetch teams')
+    if (tErr || !rosterRows) throw new Error('Failed to fetch teams')
 
-    // Sort to ensure consistency
-    teams.sort((a, b) => a.id.localeCompare(b.id))
-    teams.forEach(t => {
-        // @ts-ignore
-        t.players.sort((a, b) => a.id.localeCompare(b.id))
-    })
-
+    const teams: ScheduleRoster[] = rosterRows
+    sortScheduleRosters(teams)
     const numTeams = teams.length
     if (numTeams === 0) throw new Error('No teams found')
-    // @ts-ignore
     const playersPerTeam = teams[0].players.length
+    if (playersPerTeam < driversPerTeam || teams.some(team => team.players.length !== playersPerTeam)) {
+        throw new Error('An extra round requires equally sized rosters with enough drivers per team')
+    }
 
     // 2. Fetch current max order_index
     const { data: races, error: rErr } = await supabase
         .from('races')
         .select('order_index')
         .eq('competition_id', competitionId)
+        .order('order_index', { ascending: false })
+        .limit(1)
 
-    if (rErr) throw new Error('Failed to fetch races')
-    
-    const maxOrderIndex = races.reduce((max, r) => Math.max(max, r.order_index), 0)
+    if (rErr || !races) throw new Error('Failed to fetch races')
+
+    const maxOrderIndex = races[0]?.order_index ?? 0
 
     let extraSchedule: UniversalSchedule
 
@@ -530,47 +497,13 @@ export async function addExtraRound(competitionId: string) {
         })
     }
 
-    // 4. Create Race Records
-    const racesToInsert = extraSchedule.map((_, i) => ({
-        competition_id: competitionId,
-        order_index: maxOrderIndex + 1 + i,
-        status: 'pending'
-    }))
-
-    const { data: createdRaces, error: crErr } = await supabase
-        .from('races')
-        .insert(racesToInsert)
-        .select('id, order_index')
-        .order('order_index')
-
-    if (crErr || !createdRaces) throw new Error('Failed to create extra races: ' + crErr?.message)
-
-    // 5. Create Participants
-    const participantsToInsert: any[] = []
-    
-    createdRaces.forEach((race, raceIdx) => {
-        const layout = extraSchedule[raceIdx]
-        layout.forEach(({ teamIndex, playerIndex }) => {
-            const team = teams[teamIndex]
-            // @ts-ignore
-            const player = team.players[playerIndex]
-
-            participantsToInsert.push({
-                race_id: race.id,
-                team_id: team.id,
-                player_id: player.id
-            })
-        })
+    const result = await supabase.rpc('write_competition_schedule', {
+        p_competition_id: competitionId,
+        p_schedule: toScheduleGrids(extraSchedule, teams),
+        p_drivers_per_team: driversPerTeam,
+        p_expected_max_order: maxOrderIndex,
     })
-
-    const { error: pErr } = await supabase
-        .from('race_participants')
-        .insert(participantsToInsert)
-
-    if (pErr) throw new Error('Failed to insert participants: ' + pErr.message)
-
-    // Ensure competition is marked as active in case it was finished
-    await supabase.from('competitions').update({ status: 'active' }).eq('id', competitionId)
+    assertScheduleWrite(result, 'Failed to add extra round')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
@@ -593,7 +526,7 @@ export async function moveRaceOrder(competitionId: string, raceId: string, direc
     if (index === -1) return { success: false, error: 'Race not found or already finished' }
 
     // 2. Determine swap target
-    let targetIndex = direction === 'up' ? index - 1 : index + 1
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
     if (targetIndex < 0 || targetIndex >= races.length) {
         return { success: false, error: 'Cannot move further in that direction' }
     }
@@ -605,10 +538,11 @@ export async function moveRaceOrder(competitionId: string, raceId: string, direc
     const currentOrder = currentRace.order_index
     const targetOrder = targetRace.order_index
 
-    await Promise.all([
+    const writes = await Promise.all([
         supabase.from('races').update({ order_index: targetOrder }).eq('id', currentRace.id),
         supabase.from('races').update({ order_index: currentOrder }).eq('id', targetRace.id)
     ])
+    if (writes.some(({ error }) => error)) throw new Error('Failed to move race in the queue')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
