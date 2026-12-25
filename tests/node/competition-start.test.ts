@@ -1,20 +1,30 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { startCompetition } from '@/actions/competition'
-import type { CompetitionConfig, Player, Race, RaceParticipant, Team } from '@/types/database'
+import type { CompetitionConfig, Player, RaceParticipant, Team } from '@/types/database'
 import { createSupabaseDouble, fail, respond } from '../support/supabase-double'
 
-const { createClient, revalidatePath } = vi.hoisted(() => ({
-    createClient: vi.fn<() => Promise<ReturnType<typeof createSupabaseDouble>['client']>>(),
-    revalidatePath: vi.fn<(path: string) => void>(),
-}))
+const { createClient, revalidatePath, rpc } = vi.hoisted(() => {
+    const rpc = vi.fn<(name: string, args: StartScheduleArgs) => Promise<RpcResponse>>()
+    return {
+        createClient: vi.fn<() => Promise<ReturnType<typeof createSupabaseDouble>['client'] & { rpc: typeof rpc }>>(),
+        revalidatePath: vi.fn<(path: string) => void>(),
+        rpc,
+    }
+})
 
 vi.mock('@/lib/supabase', () => ({ createClient }))
 vi.mock('next/cache', () => ({ revalidatePath }))
 
 type StartConfig = CompetitionConfig & { drivers_per_team?: number; total_races?: number }
 type Roster = Pick<Team, 'id'> & { players: Pick<Player, 'id'>[] }
-type CreatedRace = Pick<Race, 'id' | 'order_index'>
-type ParticipantLink = Pick<RaceParticipant, 'race_id' | 'team_id' | 'player_id'>
+type Entrant = Pick<RaceParticipant, 'team_id' | 'player_id'>
+type StartScheduleArgs = {
+    p_competition_id: string
+    p_schedule: Entrant[][]
+    p_drivers_per_team: number
+    p_total_races: number
+}
+type RpcResponse = { data: boolean | null; error: { code: string; message: string } | null }
 
 const competitionId = 'competition-1'
 
@@ -29,7 +39,7 @@ let db: ReturnType<typeof createSupabaseDouble>
 
 beforeEach(() => {
     db = createSupabaseDouble()
-    createClient.mockResolvedValue(db.client)
+    createClient.mockResolvedValue({ ...db.client, rpc })
 })
 
 afterEach(() => {
@@ -42,53 +52,24 @@ function queueReads(config: StartConfig, teams: Roster[]) {
     db.queue(respond('competitions', 'select', { config }), respond('teams', 'select', teams))
 }
 
-function queueCreatedRaces(count: number): CreatedRace[] {
-    const races = Array.from({ length: count }, (_, index) => ({
-        id: `race-${count - index}`,
-        order_index: index + 1,
-    }))
-    db.queue(respond('races', 'insert', races))
-    return races
-}
-
-function queueSuccessfulStart(config: StartConfig, teams: Roster[], count: number) {
+function queueSuccessfulStart(config: StartConfig, teams: Roster[]) {
     queueReads(config, teams)
-    const races = queueCreatedRaces(count)
-    db.queue(respond('race_participants', 'insert'), respond('competitions', 'update'))
-    return races
+    rpc.mockResolvedValue({ data: true, error: null })
 }
 
-function expectRaceInsert(count: number) {
-    expect(db.calls[2]).toMatchObject({
-        table: 'races',
-        operation: 'insert',
-        columns: 'id, order_index',
-        orders: [['order_index']],
+function expectStartRequest(teams: Roster[], fielded: number, requestedRaces: number, gridCount = requestedRaces) {
+    const grids = rpc.mock.calls[0]?.[1].p_schedule ?? []
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('write_competition_schedule', {
+        p_competition_id: competitionId,
+        p_schedule: grids,
+        p_drivers_per_team: fielded,
+        p_total_races: requestedRaces,
     })
-    expect(db.calls[2].payload).toStrictEqual(Array.from({ length: count }, (_, index) => ({
-        competition_id: competitionId,
-        order_index: index + 1,
-        status: 'pending',
-    })))
-}
+    expect(grids).toHaveLength(gridCount)
 
-function expectActiveConfig(config: StartConfig) {
-    expect(db.calls[4]).toMatchObject({
-        table: 'competitions',
-        operation: 'update',
-        filters: [['id', competitionId]],
-    })
-    expect(db.calls[4].payload).toStrictEqual({ status: 'active', config })
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/competition/${competitionId}`)
-}
-
-function expectParticipantGrids(races: CreatedRace[], teams: Roster[], fielded: number) {
-    const links = db.calls[3].payload as ParticipantLink[]
-    expect(links).toHaveLength(races.length * teams.length * fielded)
-
-    for (const race of races) {
-        const grid = links.filter(link => link.race_id === race.id)
+    for (const grid of grids) {
         expect(grid).toHaveLength(teams.length * fielded)
+        grid.forEach(entrant => expect(Object.keys(entrant).sort()).toStrictEqual(['player_id', 'team_id']))
         for (const team of teams) {
             const starters = grid.filter(link => link.team_id === team.id).map(link => link.player_id)
             const rosterIds = team.players.map(player => player.id)
@@ -98,10 +79,10 @@ function expectParticipantGrids(races: CreatedRace[], teams: Roster[], fielded: 
         }
     }
 
-    return links
+    return grids
 }
 
-function expectStartsPerPlayer(links: ParticipantLink[], teams: Roster[], expected: number) {
+function expectStartsPerPlayer(links: Entrant[], teams: Roster[], expected: number) {
     for (const team of teams) {
         for (const player of team.players) {
             expect(links.filter(link => link.team_id === team.id && link.player_id === player.id)).toHaveLength(expected)
@@ -110,16 +91,16 @@ function expectStartsPerPlayer(links: ParticipantLink[], teams: Roster[], expect
 }
 
 describe('startCompetition', () => {
-    test('classic mode inserts four races despite an explicit larger race count', async () => {
+    test('classic mode submits four grids despite an explicit larger configured race count', async () => {
         const config = { drivers_per_team: 2, total_races: 9, points_structure: [5, 3] }
-        const races = queueSuccessfulStart(config, classicTeams, 4)
+        queueSuccessfulStart(config, classicTeams)
 
         await expect(startCompetition(competitionId, { driversPerTeam: 1, totalRaces: 12 })).resolves.toStrictEqual({
             success: true,
             warning: null,
         })
 
-        expect(db.calls.slice(0, 2)).toStrictEqual([
+        expect(db.calls).toStrictEqual([
             {
                 table: 'competitions',
                 operation: 'select',
@@ -136,27 +117,25 @@ describe('startCompetition', () => {
                 orders: [],
             },
         ])
-        expectRaceInsert(4)
-        const links = expectParticipantGrids(races, classicTeams, 1)
-        expectStartsPerPlayer(links, classicTeams, 2)
-        expectActiveConfig({ ...config, drivers_per_team: 1, total_races: 12 })
+        const grids = expectStartRequest(classicTeams, 1, 12, 4)
+        expectStartsPerPlayer(grids.flat(), classicTeams, 2)
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/competition/${competitionId}`)
+        expect(rpc).toHaveBeenCalledBefore(revalidatePath)
     })
 
     test('multi-driver mode maps sorted team and player IDs into five four-driver grids', async () => {
         const config = { drivers_per_team: 1, total_races: 12, points_structure: [6, 4, 2, 1] }
-        const races = queueSuccessfulStart(config, multiDriverTeams, 5)
+        queueSuccessfulStart(config, multiDriverTeams)
 
         await expect(startCompetition(competitionId, { driversPerTeam: 2, totalRaces: 5 })).resolves.toStrictEqual({
             success: true,
             warning: null,
         })
 
-        expectRaceInsert(5)
-        const links = expectParticipantGrids(races, multiDriverTeams, 2)
-        const driversFor = (id: string) => links.filter(link => link.race_id === id).map(link => link.player_id).sort()
-        expect(driversFor(races[0].id)).toStrictEqual(['blue-2', 'blue-3', 'red-1', 'red-3'])
-        expect(driversFor(races[1].id)).toStrictEqual(['blue-1', 'blue-3', 'red-1', 'red-2'])
-        expectActiveConfig({ ...config, drivers_per_team: 2, total_races: 5 })
+        const grids = expectStartRequest(multiDriverTeams, 2, 5)
+        expect(grids[0].map(link => link.player_id).sort()).toStrictEqual(['blue-2', 'blue-3', 'red-1', 'red-3'])
+        expect(grids[1].map(link => link.player_id).sort()).toStrictEqual(['blue-1', 'blue-3', 'red-1', 'red-2'])
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/competition/${competitionId}`)
     })
 
     const settings = [
@@ -166,19 +145,18 @@ describe('startCompetition', () => {
     ] satisfies { description: string; config: StartConfig; fielded: number; count: number }[]
 
     test.each(settings)('resolves $description when no options are provided', async ({ config, fielded, count }) => {
-        const races = queueSuccessfulStart(config, classicTeams, count)
+        queueSuccessfulStart(config, classicTeams)
 
         await expect(startCompetition(competitionId)).resolves.toStrictEqual({ success: true, warning: null })
 
-        expectRaceInsert(count)
-        expectParticipantGrids(races, classicTeams, fielded)
-        expectActiveConfig({ drivers_per_team: fielded, total_races: count })
+        expectStartRequest(classicTeams, fielded, count)
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/competition/${competitionId}`)
     })
 
     test('returns an imperfect-schedule warning for the actual classic fallback', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const teams = [roster('red'), roster('blue'), roster('green'), roster('yellow')]
-        const races = queueSuccessfulStart({}, teams, 4)
+        queueSuccessfulStart({}, teams)
 
         await expect(startCompetition(competitionId)).resolves.toStrictEqual({
             success: true,
@@ -186,10 +164,9 @@ describe('startCompetition', () => {
         })
 
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/using best effort/i))
-        expectRaceInsert(4)
-        const links = expectParticipantGrids(races, teams, 1)
-        expectStartsPerPlayer(links, teams, 2)
-        expectActiveConfig({ drivers_per_team: 1, total_races: 4 })
+        const grids = expectStartRequest(teams, 1, 4)
+        expectStartsPerPlayer(grids.flat(), teams, 2)
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/competition/${competitionId}`)
     })
 
     test.each([
@@ -217,12 +194,13 @@ describe('startCompetition', () => {
             fielded: 3,
             message: /No se pueden alinear 3 pilotos/,
         },
-    ])('rejects $description before inserting races', async ({ teams, fielded, message }) => {
+    ])('rejects $description before calling the RPC', async ({ teams, fielded, message }) => {
         queueReads({}, teams)
 
         await expect(startCompetition(competitionId, { driversPerTeam: fielded })).rejects.toThrow(message)
 
         expect(db.calls).toHaveLength(2)
+        expect(rpc).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
@@ -231,6 +209,25 @@ describe('startCompetition', () => {
 
         await expect(startCompetition(competitionId)).rejects.toThrow('Error al obtener la competición: read unavailable')
 
+        expect(rpc).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('rejects an invalid configured race count before generating a schedule', async () => {
+        queueReads({ drivers_per_team: 2, total_races: -1 }, multiDriverTeams)
+
+        await expect(startCompetition(competitionId)).rejects.toThrow('Invalid total race count')
+
+        expect(rpc).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('rejects an invalid drivers-per-team option before reading rosters', async () => {
+        db.queue(respond('competitions', 'select', { config: {} }))
+
+        await expect(startCompetition(competitionId, { driversPerTeam: -1 })).rejects.toThrow('Invalid drivers per team')
+
+        expect(rpc).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
@@ -242,55 +239,39 @@ describe('startCompetition', () => {
 
         await expect(startCompetition(competitionId)).rejects.toThrow('Error al obtener escuderías')
 
+        expect(rpc).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     test.each([
-        {
-            description: 'the race insert errors',
-            write: fail('races', 'insert', 'write unavailable'),
-            message: 'Error al crear las carreras: write unavailable',
-        },
-        {
-            description: 'the race insert returns no data',
-            write: respond('races', 'insert'),
-            message: 'Error al crear las carreras:',
-        },
-    ])('does not insert participants or activate when $description', async ({ write, message }) => {
-        queueReads({}, classicTeams)
-        db.queue(write)
-
-        await expect(startCompetition(competitionId)).rejects.toThrow(message)
-
-        expectRaceInsert(4)
-        expect(revalidatePath).not.toHaveBeenCalled()
-    })
-
-    test.each([
-        {
-            description: 'a generic participant insert error',
-            dbMessage: 'write unavailable',
-            message: 'Error al insertar participantes: write unavailable',
-        },
-        {
-            description: 'the legacy one-driver-per-team constraint',
-            dbMessage: 'duplicate key violates race_participants_race_id_team_id_key',
-            message: 'La base de datos tiene activa la restricción de 1 piloto por escudería.',
-        },
-        {
-            description: 'a one-driver-per-team constraint reported by its columns',
-            dbMessage: 'duplicate value violates unique constraint on (race_id, team_id)',
-            message: 'La base de datos tiene activa la restricción de 1 piloto por escudería.',
-        },
-    ])('does not activate or revalidate after $description', async ({ dbMessage, message }) => {
+        { stage: 'race insert', code: '42501', dbMessage: 'Race insert denied' },
+        { stage: 'participant insert', code: '23503', dbMessage: 'Participant foreign key violation' },
+        { stage: 'status/config update', code: '42501', dbMessage: 'Competition update denied' },
+        { stage: 'ineffective status/config update', code: 'PGS04', dbMessage: 'Competition status or config did not persist' },
+        { stage: 'duplicate start', code: 'PGS03', dbMessage: 'Competition must be in setup with no races to start' },
+        { stage: 'unrelated unique violation', code: '23505', dbMessage: 'duplicate key violates unique constraint race_participants_race_id_player_id_key' },
+        { stage: 'unclassified legacy constraint text', code: '23505', dbMessage: 'duplicate key violates unique constraint race_participants_race_id_team_id_key' },
+        { stage: 'classified legacy constraint', code: 'PGS06', dbMessage: 'Migration 02 is required to field multiple drivers per team' },
+    ])('rejects without revalidating after $stage', async ({ code, dbMessage }) => {
         queueReads({ drivers_per_team: 2, total_races: 5 }, multiDriverTeams)
-        const races = queueCreatedRaces(5)
-        db.queue(fail('race_participants', 'insert', dbMessage))
+        rpc.mockResolvedValue({ data: null, error: { code, message: dbMessage } })
+        const message = code === 'PGS06'
+            ? /La base de datos tiene activa la restricción de 1 piloto por escudería.*migración 02/
+            : `Error al iniciar el torneo: ${dbMessage}`
 
         await expect(startCompetition(competitionId)).rejects.toThrow(message)
 
-        expectRaceInsert(5)
-        expectParticipantGrids(races, multiDriverTeams, 2)
+        expectStartRequest(multiDriverTeams, 2, 5)
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('requires a positive acknowledgement before revalidating', async () => {
+        queueReads({}, classicTeams)
+        rpc.mockResolvedValue({ data: false, error: null })
+
+        await expect(startCompetition(competitionId)).rejects.toThrow('Error al iniciar el torneo')
+
+        expectStartRequest(classicTeams, 1, 4)
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })
