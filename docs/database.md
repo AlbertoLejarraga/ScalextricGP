@@ -14,6 +14,8 @@ The checked-in [Supabase SQL](../supabase) describes the schema expected by the 
 
 These are not all repeatable scripts. The base tables, indexes and policies use unguarded creation. Migration 01 guards table/column creation and its backfill avoids replacing existing data, but its policy creation is unguarded. Migration 02 uses `DROP CONSTRAINT IF EXISTS` for its specific constraint name. Storage policy creation is unguarded, and the bucket insert does not repair settings on a pre-existing bucket.
 
+[`04_atomic_competition_schedule.sql`](../supabase/migrations/04_atomic_competition_schedule.sql) defines the `SECURITY INVOKER` RPC used to start a competition or append a round. It locks the competition row before reading the race queue, validates the submitted grids against current team and player rows, and creates the race IDs and participant links in the same transaction as the competition update. Concurrent calls through the RPC serialize on that lock; stale appends must be retried. The RPC does not depend on migration 03. Multi-driver grids still require migration 02; the migration-specific error identifies only the legacy `(race_id, team_id)` unique constraint.
+
 ## Ownership and cascades
 
 - `competitions` stores `setup`, `active` or `finished` status and JSONB `config`. The scheduling actions use `drivers_per_team` and `total_races`. The live completion screen is derived separately; submitting the final result does not write `competitions.status = 'finished'`.
