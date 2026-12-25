@@ -147,48 +147,38 @@ export async function removePlayer(playerId: string) {
 export async function addPlayer(teamId: string, name: string, number: string, avatarUrl?: string) {
     const supabase = await createClient()
 
-    // 1. Ensure Global Player exists (Find or Create)
-    // We try to find first
-    let globalId = null;
-
-    // Check if exists
     const { data: existingGlobal } = await supabase
         .from('global_players')
         .select('id, avatar_url')
         .eq('name', name)
         .single()
+    let reusedProfile = existingGlobal
+    let globalId = existingGlobal?.id
 
-    if (existingGlobal) {
-        globalId = existingGlobal.id
-        // If we provided a new avatar, update the global one? Or keep existing?
-        // User request: "Using the id... to view stats... avatar must appear"
-        // Let's update avatar if provided and global is empty, or overwrite?
-        // Let's overwrite to keep it fresh if user explicitly uploaded one.
-        if (avatarUrl) {
-            await supabase.from('global_players').update({ avatar_url: avatarUrl }).eq('id', globalId)
-        } else if (existingGlobal.avatar_url && !avatarUrl) {
-            // Inherit avatar if we didn't provide one
-            avatarUrl = existingGlobal.avatar_url
-        }
-    } else {
-        // Create new
+    if (!existingGlobal) {
         const { data: newGlobal, error: createError } = await supabase
             .from('global_players')
             .insert({ name, avatar_url: avatarUrl })
             .select()
             .single()
 
-        if (createError) {
-            // Handle race condition if created concurrently
-            if (createError.code === '23505') { // Unique violation
-                const { data: retry } = await supabase.from('global_players').select('id').eq('name', name).single()
-                globalId = retry?.id
-            } else {
-                throw new Error('Error creating global player: ' + createError.message)
-            }
+        if (createError?.code === '23505') {
+            const { data: retry, error: retryError } = await supabase
+                .from('global_players').select('id, avatar_url').eq('name', name).single()
+            if (retryError || !retry) throw new Error('Failed to find the newly created global player')
+            reusedProfile = retry
+            globalId = retry.id
+        } else if (createError || !newGlobal) {
+            throw new Error('Error creating global player' + (createError ? ': ' + createError.message : ''))
         } else {
             globalId = newGlobal.id
         }
+    }
+
+    if (avatarUrl && reusedProfile) {
+        const { error: avatarError } = await supabase
+            .from('global_players').update({ avatar_url: avatarUrl }).eq('id', globalId)
+        if (avatarError) throw new Error('Failed to update global player avatar: ' + avatarError.message)
     }
 
     // 2. Create Competition Player linked to Global
@@ -198,7 +188,7 @@ export async function addPlayer(teamId: string, name: string, number: string, av
             team_id: teamId,
             name,
             number,
-            avatar_url: avatarUrl,
+            avatar_url: avatarUrl || reusedProfile?.avatar_url || undefined,
             global_player_id: globalId
         })
         .select()
