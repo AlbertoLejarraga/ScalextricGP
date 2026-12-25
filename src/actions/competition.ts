@@ -318,12 +318,13 @@ export async function reorganizePendingRaces(competitionId: string) {
     const supabase = await createClient()
 
     // 0. Check Competition Config
-    const { data: comp } = await supabase
+    const { data: comp, error: configError } = await supabase
         .from('competitions')
         .select('config')
         .eq('id', competitionId)
         .single()
 
+    if (configError) throw new Error('Failed to fetch competition config')
     const driversPerTeam = comp?.config?.drivers_per_team || 1
     if (driversPerTeam > 1) {
         // Multi-driver races are already generated with optimal periodic stagger (max consecutive <= 2).
@@ -419,7 +420,8 @@ export async function reorganizePendingRaces(competitionId: string) {
         supabase.from('races').update({ order_index: index + 1 }).eq('id', id)
     )
 
-    await Promise.all(promises)
+    const writes = await Promise.all(promises)
+    if (writes.some(({ error }) => error)) throw new Error('Failed to reorganize race order')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
@@ -534,7 +536,7 @@ export async function moveRaceOrder(competitionId: string, raceId: string, direc
     if (index === -1) return { success: false, error: 'Race not found or already finished' }
 
     // 2. Determine swap target
-    let targetIndex = direction === 'up' ? index - 1 : index + 1
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
     if (targetIndex < 0 || targetIndex >= races.length) {
         return { success: false, error: 'Cannot move further in that direction' }
     }
@@ -546,10 +548,11 @@ export async function moveRaceOrder(competitionId: string, raceId: string, direc
     const currentOrder = currentRace.order_index
     const targetOrder = targetRace.order_index
 
-    await Promise.all([
+    const writes = await Promise.all([
         supabase.from('races').update({ order_index: targetOrder }).eq('id', currentRace.id),
         supabase.from('races').update({ order_index: currentOrder }).eq('id', targetRace.id)
     ])
+    if (writes.some(({ error }) => error)) throw new Error('Failed to move race in the queue')
 
     revalidatePath(`/competition/${competitionId}`)
     return { success: true }
