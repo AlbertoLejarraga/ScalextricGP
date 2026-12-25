@@ -123,4 +123,41 @@ test('submits the confirmed undo and prevents another click while pending', asyn
 
     await act(async () => pending.resolve({ success: true }))
     expect(button).toBeEnabled()
+    expect(alert).not.toHaveBeenCalled()
+})
+
+test.each([
+    {
+        description: 'undo rejects',
+        fail: (pending: PromiseWithResolvers<Awaited<ReturnType<typeof undoLastRace>>>) => pending.reject(new Error('Undo database failure')),
+        message: 'Undo database failure',
+    },
+    {
+        description: 'no finished race can be undone',
+        fail: (pending: PromiseWithResolvers<Awaited<ReturnType<typeof undoLastRace>>>) => pending.resolve({ success: false, message: 'No race to undo' }),
+        message: 'No race to undo',
+    },
+    {
+        description: 'undo rejects without an error message',
+        fail: (pending: PromiseWithResolvers<Awaited<ReturnType<typeof undoLastRace>>>) => pending.reject(undefined),
+        message: 'Failed to undo race result',
+    },
+])('displays the failure and allows a successful retry when $description', async ({ fail, message }) => {
+    const user = userEvent.setup()
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof undoLastRace>>>()
+    undo.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ success: true })
+    render(<UndoButton competitionId={competitionId} disabled={false} />)
+
+    const button = screen.getByRole('button', { name: 'Undo' })
+    await user.click(button)
+    expect(button).toBeDisabled()
+
+    await act(async () => fail(pending))
+    expect(alert).toHaveBeenCalledExactlyOnceWith(message)
+    expect(button).toBeEnabled()
+
+    await user.click(button)
+    expect(undo.mock.calls).toStrictEqual([[competitionId], [competitionId]])
+    expect(alert).toHaveBeenCalledTimes(1)
+    expect(button).toBeEnabled()
 })

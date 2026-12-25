@@ -27,7 +27,7 @@ For classic, `optimizeScheduleOrder` reorders the generated lineups without chan
 
 ## Results and standings
 
-[`RaceInput`](../src/components/RaceInput.tsx) requires unique positions for the whole grid and offers a single optional fastest-lap selection. [`submitRaceResult`](../src/actions/race.ts) takes `N` from the submitted positions and stores `N + 1 − rank` for a valid rank, plus three if marked fastest lap, in `result_points`. `extra_point` is a separate boolean. Competition standings add one for that flag; the database does not store a separate fastest-lap flag or lap time. Undo clears ranks, points and extra-point flags for the finished race with the highest `order_index`, then makes it pending.
+[`RaceInput`](../src/components/RaceInput.tsx) requires unique positions for the whole grid and offers a single optional fastest-lap selection. [`submitRaceResult`](../src/actions/race.ts) accepts exactly one result per driver on the persisted race roster, with distinct integer ranks from `1` to `N` (the roster size), boolean extra-point flags, and at most one fastest lap. If supplied, fastest-lap flags must be booleans. A valid submission stores `N + 1 − rank`, plus three for fastest lap, in `result_points` and finishes the pending race in one transaction. A second submission cannot overwrite a finished race's scores. `extra_point` is a separate boolean. Competition standings add one for that flag; the database does not store a separate fastest-lap flag or lap time. Undo clears ranks, points and extra-point flags and reopens the finished race with the highest `order_index` (highest race ID breaks ties), also in one transaction.
 
 | View | Aggregation and ties |
 | --- | --- |
