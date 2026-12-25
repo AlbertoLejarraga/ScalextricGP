@@ -3,28 +3,39 @@ import { getNextRaces, submitRaceResult, undoLastRace } from '@/actions/race'
 import type { Race } from '@/types/database'
 import { createSupabaseDouble, fail, respond } from '../support/supabase-double'
 
-const { createClient, revalidatePath } = vi.hoisted(() => ({
-    createClient: vi.fn<() => Promise<ReturnType<typeof createSupabaseDouble>['client']>>(),
-    revalidatePath: vi.fn<(path: string) => void>(),
-}))
+type Positions = Parameters<typeof submitRaceResult>[1]
+type TableClient = ReturnType<typeof createSupabaseDouble>['client']
+type RpcResponse = { data: boolean | null, error: { code: string } | null }
+
+const { createClient, rpc, revalidatePath } = vi.hoisted(() => {
+    const rpc = vi.fn<(name: string, args: Record<string, unknown>) => Promise<RpcResponse>>()
+    return {
+        createClient: vi.fn<() => Promise<TableClient & { rpc: typeof rpc }>>(),
+        rpc,
+        revalidatePath: vi.fn<(path: string, type: 'page') => void>(),
+    }
+})
 
 vi.mock('@/lib/supabase', () => ({ createClient }))
 vi.mock('next/cache', () => ({ revalidatePath }))
 
 const competitionId = 'competition-1'
 const raceId = 'race-7'
-const positions = [
-    { playerId: 'player-1', rank: 1, extraPoint: true, fastestLap: true },
-    { playerId: 'player-2', rank: 2, extraPoint: false },
+const positions: Positions = [
     { playerId: 'player-3', rank: 3, extraPoint: false, fastestLap: false },
+    { playerId: 'player-1', rank: 1, extraPoint: true, fastestLap: true },
     { playerId: 'player-4', rank: 4, extraPoint: true },
-] satisfies Parameters<typeof submitRaceResult>[1]
+    { playerId: 'player-2', rank: 2, extraPoint: false },
+]
+const invalidResultsMessage = 'Race results must match the roster and contain valid ranks and flags'
 
 let db: ReturnType<typeof createSupabaseDouble>
+let from: TableClient['from']
 
 beforeEach(() => {
     db = createSupabaseDouble()
-    createClient.mockResolvedValue(db.client)
+    from = vi.fn(db.client.from)
+    createClient.mockResolvedValue({ from, rpc })
 })
 
 afterEach(() => {
@@ -33,202 +44,122 @@ afterEach(() => {
     db.assertExhausted()
 })
 
-function queueParticipantUpdates() {
-    db.queue(
-        respond('races', 'select', { status: 'pending' } satisfies Pick<Race, 'status'>),
-        ...positions.map(() => respond('race_participants', 'update')),
-    )
-}
-
-function expectConditionalRaceClose() {
-    expect(db.calls.at(-1)).toMatchObject({
-        table: 'races',
-        operation: 'update',
-        payload: { status: 'finished' },
-        filters: [['id', raceId], ['status', 'pending']],
-        columns: '*',
-    })
+function changeFirstPosition(changes: Record<string, unknown>) {
+    return [{ ...positions[0], ...changes }, ...positions.slice(1)]
 }
 
 describe('submitRaceResult', () => {
-    test('stores four results and closes the pending race, then revalidates', async () => {
-        queueParticipantUpdates()
-        db.queue(respond('races', 'update', [{ id: raceId } satisfies Pick<Race, 'id'>]))
+    test.each([
+        { description: 'one fastest lap', payload: positions },
+        { description: 'no fastest lap', payload: positions.map(({ playerId, rank, extraPoint }) => ({ playerId, rank, extraPoint })) },
+    ])('submits ranks and flags to the scoring transaction with $description and revalidates', async ({ payload }) => {
+        rpc.mockResolvedValue({ data: true, error: null })
 
-        await expect(submitRaceResult(raceId, positions)).resolves.toStrictEqual({ success: true })
+        await expect(submitRaceResult(raceId, payload)).resolves.toStrictEqual({ success: true })
 
-        expect(db.calls[0]).toMatchObject({
-            table: 'races',
-            operation: 'select',
-            columns: 'status',
-            filters: [['id', raceId]],
-            single: true,
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('submit_race_result', {
+            p_race_id: raceId,
+            p_positions: payload,
         })
-        expect(db.calls.slice(1, -1)).toStrictEqual([
-            {
-                table: 'race_participants',
-                operation: 'update',
-                payload: { result_rank: 1, result_points: 7, extra_point: true },
-                filters: [['race_id', raceId], ['player_id', 'player-1']],
-                orders: [],
-            },
-            {
-                table: 'race_participants',
-                operation: 'update',
-                payload: { result_rank: 2, result_points: 3, extra_point: false },
-                filters: [['race_id', raceId], ['player_id', 'player-2']],
-                orders: [],
-            },
-            {
-                table: 'race_participants',
-                operation: 'update',
-                payload: { result_rank: 3, result_points: 2, extra_point: false },
-                filters: [['race_id', raceId], ['player_id', 'player-3']],
-                orders: [],
-            },
-            {
-                table: 'race_participants',
-                operation: 'update',
-                payload: { result_rank: 4, result_points: 1, extra_point: true },
-                filters: [['race_id', raceId], ['player_id', 'player-4']],
-                orders: [],
-            },
-        ])
-        expectConditionalRaceClose()
-        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/competition/[id]')
+        expect(from).not.toHaveBeenCalled()
+        expect(revalidatePath).toHaveBeenCalledAfter(rpc)
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/competition/[id]/live', 'page')
     })
 
     test.each([
-        {
-            description: 'the status read fails',
-            read: fail('races', 'select', 'read unavailable'),
-            message: 'Failed to verify race status',
-        },
-        {
-            description: 'the race is already finished',
-            read: respond('races', 'select', { status: 'finished' } satisfies Pick<Race, 'status'>),
-            message: 'Esta carrera ya ha sido confirmada previamente.',
-        },
-    ])('does not write or revalidate when $description', async ({ read, message }) => {
-        db.queue(read)
+        { description: 'a non-array payload', payload: {} },
+        { description: 'an empty result', payload: [] },
+        { description: 'an empty entry', payload: [null, ...positions.slice(1)] },
+        { description: 'a non-string driver ID', payload: changeFirstPosition({ playerId: 3 }) },
+        { description: 'an empty driver ID', payload: changeFirstPosition({ playerId: '' }) },
+        { description: 'a duplicate driver ID', payload: changeFirstPosition({ playerId: 'player-1' }) },
+        { description: 'a duplicate rank', payload: changeFirstPosition({ rank: 2 }) },
+        { description: 'a fractional rank', payload: changeFirstPosition({ rank: 2.5 }) },
+        { description: 'a string rank', payload: changeFirstPosition({ rank: '3' }) },
+        { description: 'a rank below one', payload: changeFirstPosition({ rank: 0 }) },
+        { description: 'a rank above the entry count', payload: changeFirstPosition({ rank: 5 }) },
+        { description: 'a missing extra-point flag', payload: changeFirstPosition({ extraPoint: undefined }) },
+        { description: 'a non-boolean extra-point flag', payload: changeFirstPosition({ extraPoint: 'false' }) },
+        { description: 'a non-boolean fastest-lap flag', payload: changeFirstPosition({ fastestLap: 1 }) },
+        { description: 'a null fastest-lap flag', payload: changeFirstPosition({ fastestLap: null }) },
+        { description: 'two fastest laps', payload: changeFirstPosition({ fastestLap: true }) },
+    ])('rejects $description before calling the database', async ({ payload }) => {
+        await expect(submitRaceResult(raceId, payload as Positions)).rejects.toThrow(invalidResultsMessage)
 
-        await expect(submitRaceResult(raceId, positions)).rejects.toThrow(message)
-
-        expect(db.calls).toHaveLength(1)
-        expect(revalidatePath).not.toHaveBeenCalled()
-    })
-
-    test('stops at a failed participant write without closing or revalidating', async () => {
-        db.queue(
-            respond('races', 'select', { status: 'pending' } satisfies Pick<Race, 'status'>),
-            respond('race_participants', 'update'),
-            fail('race_participants', 'update', 'write unavailable'),
-        )
-
-        await expect(submitRaceResult(raceId, positions)).rejects.toThrow('Failed to update result for player player-2')
-
-        expect(db.calls.at(-1)?.filters).toStrictEqual([['race_id', raceId], ['player_id', 'player-2']])
+        expect(createClient).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     test.each([
-        {
-            description: 'the close query errors',
-            response: fail('races', 'update', 'write unavailable'),
-            message: 'Failed to close race',
-        },
-        {
-            description: 'the close query returns no updated rows',
-            response: respond('races', 'update', []),
-            message: 'La carrera ya fue finalizada por otro usuario.',
-        },
-        {
-            description: 'the close query returns null data',
-            response: respond('races', 'update'),
-            message: 'La carrera ya fue finalizada por otro usuario.',
-        },
-    ])('rejects without revalidating when $description', async ({ response, message }) => {
-        queueParticipantUpdates()
-        db.queue(response)
+        { description: 'an omitted driver', payload: positions.slice(1).map((position, index) => ({ ...position, rank: index + 1 })) },
+        { description: 'an extra driver', payload: [...positions, { playerId: 'player-5', rank: 5, extraPoint: false }] },
+        { description: 'a same-size roster with a nonparticipant', payload: changeFirstPosition({ playerId: 'player-5' }) },
+    ])('surfaces the RPC roster mismatch for $description without writing or revalidating', async ({ payload }) => {
+        rpc.mockResolvedValue({ data: null, error: { code: 'PGR01' } })
+
+        await expect(submitRaceResult(raceId, payload as Positions)).rejects.toThrow(invalidResultsMessage)
+
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('submit_race_result', { p_race_id: raceId, p_positions: payload })
+        expect(from).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test.each([
+        { code: 'PGR02', message: 'Race not found' },
+        { code: 'PGR03', message: 'Esta carrera ya ha sido confirmada previamente.' },
+        { code: 'PGR04', message: 'Failed to save race results' },
+        { code: '42501', message: 'Failed to save race results' },
+    ])('reports RPC code $code without retrying, writing directly, or revalidating', async ({ code, message }) => {
+        rpc.mockResolvedValue({ data: null, error: { code } })
 
         await expect(submitRaceResult(raceId, positions)).rejects.toThrow(message)
 
-        expectConditionalRaceClose()
+        expect(rpc).toHaveBeenCalledTimes(1)
+        expect(from).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('requires an explicit success response before revalidating', async () => {
+        rpc.mockResolvedValue({ data: null, error: null })
+
+        await expect(submitRaceResult(raceId, positions)).rejects.toThrow('Failed to save race results')
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })
 
 describe('undoLastRace', () => {
-    test.each([
-        { description: 'no finished race is returned', read: respond('races', 'select') },
-        { description: 'the lookup errors', read: fail('races', 'select', 'read unavailable') },
-    ])('does not write or revalidate when $description', async ({ read }) => {
-        db.queue(read)
+    test('returns the no-race result only when the RPC returns false', async () => {
+        rpc.mockResolvedValue({ data: false, error: null })
 
         await expect(undoLastRace(competitionId)).resolves.toStrictEqual({ success: false, message: 'No race to undo' })
 
-        expect(db.calls).toHaveLength(1)
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('undo_last_race', { p_competition_id: competitionId })
+        expect(from).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
-    test('clears results for the latest finished race and returns it to pending', async () => {
-        db.queue(
-            respond('races', 'select', { id: raceId } satisfies Pick<Race, 'id'>),
-            respond('race_participants', 'update'),
-            respond('races', 'update'),
-        )
+    test('delegates clearing and reopening to a single competition-scoped RPC and revalidates', async () => {
+        rpc.mockResolvedValue({ data: true, error: null })
 
         await expect(undoLastRace(competitionId)).resolves.toStrictEqual({ success: true })
 
-        expect(db.calls).toStrictEqual([
-            {
-                table: 'races',
-                operation: 'select',
-                columns: 'id',
-                filters: [['competition_id', competitionId], ['status', 'finished']],
-                orders: [['order_index', { ascending: false }]],
-                limit: 1,
-                single: true,
-            },
-            {
-                table: 'race_participants',
-                operation: 'update',
-                payload: { result_rank: null, result_points: null, extra_point: false },
-                filters: [['race_id', raceId]],
-                orders: [],
-            },
-            {
-                table: 'races',
-                operation: 'update',
-                payload: { status: 'pending' },
-                filters: [['id', raceId]],
-                orders: [],
-            },
-        ])
-        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/competition/[id]')
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('undo_last_race', { p_competition_id: competitionId })
+        expect(from).not.toHaveBeenCalled()
+        expect(revalidatePath).toHaveBeenCalledAfter(rpc)
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/competition/[id]/live', 'page')
     })
 
-    test('stops before resetting the race status if resetting participants fails', async () => {
-        db.queue(
-            respond('races', 'select', { id: raceId } satisfies Pick<Race, 'id'>),
-            fail('race_participants', 'update', 'write unavailable'),
-        )
+    test.each([
+        { data: null, error: { code: 'PGR04' } },
+        { data: null, error: { code: '42501' } },
+        { data: null, error: null },
+    ])('rejects failures instead of returning the no-race result (%j)', async (response) => {
+        rpc.mockResolvedValue(response)
 
-        await expect(undoLastRace(competitionId)).rejects.toThrow('Failed to reset participants')
+        await expect(undoLastRace(competitionId)).rejects.toThrow('Failed to undo race result')
 
-        expect(revalidatePath).not.toHaveBeenCalled()
-    })
-
-    test('reports a race status reset failure without revalidating', async () => {
-        db.queue(
-            respond('races', 'select', { id: raceId } satisfies Pick<Race, 'id'>),
-            respond('race_participants', 'update'),
-            fail('races', 'update', 'write unavailable'),
-        )
-
-        await expect(undoLastRace(competitionId)).rejects.toThrow('Failed to reset race status')
-
-        expect(db.calls.at(-1)?.filters).toStrictEqual([['id', raceId]])
+        expect(rpc).toHaveBeenCalledTimes(1)
+        expect(from).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })

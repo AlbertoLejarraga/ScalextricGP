@@ -209,6 +209,60 @@ test('competition standings add the extra point to seven stored points for a fas
     })
 })
 
+test('zero stored points count for team and driver placements, extras, averages and streaks', () => {
+    const participants = [
+        driverResult('ada', 'first', 2, 0),
+        driverResult('ada', 'second', 1, 0, true),
+    ]
+    const [teamStanding] = calculateTeamStandings([team('blue')], participants)
+    const [driverStanding] = calculatePlayerStandings(participants, [
+        race('first', 1, 'finished'),
+        race('second', 2, 'finished'),
+    ])
+
+    expect(teamStanding).toMatchObject({ total_points: 1, wins: 1, seconds: 1, average_points: 0.5 })
+    expect(driverStanding).toMatchObject({
+        total_points: 1, wins: 1, best_rank: 1, races_played: 2, average_points: 0.5, current_streak: 1,
+    })
+})
+
+test.each([
+    { missingPoints: null },
+    { missingPoints: undefined },
+])('wins and non-wins with $missingPoints points leave an existing streak unchanged', ({ missingPoints }) => {
+    const participants = [
+        driverResult('ada', 'win', 1, 4),
+        driverResult('ada', 'unscored-win', 1, missingPoints, true),
+        driverResult('ada', 'unscored-loss', 2, missingPoints, true),
+    ]
+    const races = [
+        race('win', 1, 'finished'),
+        race('unscored-win', 2, 'finished'),
+        race('unscored-loss', 3, 'finished'),
+    ]
+    const [teamStanding] = calculateTeamStandings([team('blue')], participants)
+    const [afterUnscoredWin] = calculatePlayerStandings(participants.slice(0, 2), races.slice(0, 2))
+    const [afterUnscoredLoss] = calculatePlayerStandings(participants, races)
+    const [afterScoredLoss] = calculatePlayerStandings([
+        ...participants, driverResult('ada', 'scored-loss', 2, 0),
+    ], [...races, race('scored-loss', 4, 'finished')])
+
+    expect(teamStanding).toMatchObject({ total_points: 4, wins: 1, seconds: 0, average_points: 4 })
+    const scoredWin = { total_points: 4, wins: 1, races_played: 1, current_streak: 1 }
+    expect(afterUnscoredWin).toMatchObject(scoredWin)
+    expect(afterUnscoredLoss).toMatchObject(scoredWin)
+    expect(afterScoredLoss).toMatchObject({ total_points: 4, wins: 1, races_played: 2, current_streak: 0 })
+})
+
+test.each([null, 0, -1, 1.5])('rank %s does not count as a scored result', rank => {
+    const participant = driverResult('ada', 'first', rank, 4, true)
+    const [teamStanding] = calculateTeamStandings([team('blue')], [participant])
+    const [driverStanding] = calculatePlayerStandings([participant], [race('first', 1, 'finished')])
+
+    expect(teamStanding).toMatchObject({ total_points: 0, wins: 0, average_points: 0 })
+    expect(driverStanding).toMatchObject({ total_points: 0, wins: 0, races_played: 0, best_rank: null, current_streak: 0 })
+})
+
 test('driver standings initialize drivers whose results have null or undefined points', () => {
     const standings = calculatePlayerStandings([
         driverResult('zulu', 'race-1', 1, null),
@@ -234,8 +288,9 @@ test.each([
     { description: 'no races', races: [] },
     { description: 'only pending races', races: [race('pending', 1, 'pending')] },
 ])('current win streak is zero with $description', ({ races }) => {
-    const [driver] = calculatePlayerStandings([driverResult('ada', 'pending', null, null)], races)
+    const [driver] = calculatePlayerStandings([driverResult('ada', 'pending', 1, 4)], races)
 
+    expect(driver.wins).toBe(1)
     expect(driver.current_streak).toBe(0)
 })
 
