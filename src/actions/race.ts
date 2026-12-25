@@ -2,7 +2,36 @@
 
 import { createClient } from '@/lib/supabase'
 import { revalidatePath } from 'next/cache'
-import { calculatePoints } from '@/lib/logic/scoring'
+
+type RacePosition = { playerId: string, rank: number, extraPoint: boolean, fastestLap?: boolean }
+
+const invalidResultsMessage = 'Race results must match the roster and contain valid ranks and flags'
+
+function validatePositions(positions: RacePosition[]) {
+    if (!Array.isArray(positions) || positions.length === 0) {
+        throw new Error(invalidResultsMessage)
+    }
+
+    const players = new Set<string>()
+    const ranks = new Set<number>()
+    let fastestLaps = 0
+
+    for (const position of positions) {
+        if (!position || typeof position.playerId !== 'string' || position.playerId.length === 0
+            || players.has(position.playerId)
+            || !Number.isInteger(position.rank) || position.rank < 1 || position.rank > positions.length
+            || ranks.has(position.rank) || typeof position.extraPoint !== 'boolean'
+            || (position.fastestLap !== undefined && typeof position.fastestLap !== 'boolean')) {
+            throw new Error(invalidResultsMessage)
+        }
+
+        players.add(position.playerId)
+        ranks.add(position.rank)
+        if (position.fastestLap && ++fastestLaps > 1) {
+            throw new Error(invalidResultsMessage)
+        }
+    }
+}
 
 // Returns up to 2 pending races: [Current, UpNext]
 export async function getNextRaces(competitionId: string) {
@@ -33,93 +62,34 @@ export async function getNextRaces(competitionId: string) {
 }
 
 
-export async function submitRaceResult(raceId: string, positions: { playerId: string, rank: number, extraPoint: boolean, fastestLap?: boolean }[]) {
-    // positions: [{playerId: '...', rank: 1, extraPoint: false, fastestLap: true}, ...]
+export async function submitRaceResult(raceId: string, positions: RacePosition[]) {
+    validatePositions(positions)
     const supabase = await createClient()
+    const { data, error } = await supabase.rpc('submit_race_result', {
+        p_race_id: raceId,
+        p_positions: positions,
+    })
 
-    // 1. Check if race is already finished (Idempotency)
-    const { data: race, error: checkError } = await supabase
-        .from('races')
-        .select('status')
-        .eq('id', raceId)
-        .single()
-
-    if (checkError) throw new Error('Failed to verify race status')
-    if (race?.status === 'finished') {
+    if (error?.code === 'PGR01') throw new Error(invalidResultsMessage)
+    if (error?.code === 'PGR02') throw new Error('Race not found')
+    if (error?.code === 'PGR03') {
         throw new Error('Esta carrera ya ha sido confirmada previamente.')
     }
+    if (error || data !== true) throw new Error('Failed to save race results')
 
-    const totalPlayers = positions.length
-
-    // 2. Update each participant
-    for (const pos of positions) {
-        let points = calculatePoints(pos.rank, totalPlayers)
-        if (pos.fastestLap) {
-            points += 3
-        }
-
-        const { error } = await supabase
-            .from('race_participants')
-            .update({
-                result_rank: pos.rank,
-                result_points: points,
-                extra_point: pos.extraPoint
-            })
-            .eq('race_id', raceId)
-            .eq('player_id', pos.playerId)
-
-        if (error) throw new Error('Failed to update result for player ' + pos.playerId)
-    }
-
-    // 3. Mark race as finished (Atomic-ish)
-    // We use a conditional update to ensure it's still pending when we finish it
-    const { data: updateData, error: rErr } = await supabase
-        .from('races')
-        .update({ status: 'finished' })
-        .eq('id', raceId)
-        .eq('status', 'pending')
-        .select()
-
-    if (rErr) throw new Error('Failed to close race')
-    if (!updateData || updateData.length === 0) {
-        throw new Error('La carrera ya fue finalizada por otro usuario.')
-    }
-
-    revalidatePath('/competition/[id]') // Ideally dynamic
+    revalidatePath('/competition/[id]/live', 'page')
     return { success: true }
 }
 
 export async function undoLastRace(competitionId: string) {
     const supabase = await createClient()
+    const { data, error } = await supabase.rpc('undo_last_race', {
+        p_competition_id: competitionId,
+    })
 
-    // Get last finished race
-    const { data: lastRace, error } = await supabase
-        .from('races')
-        .select('id')
-        .eq('competition_id', competitionId)
-        .eq('status', 'finished')
-        .order('order_index', { ascending: false })
-        .limit(1)
-        .single()
+    if (!error && data === false) return { success: false, message: 'No race to undo' }
+    if (error || data !== true) throw new Error('Failed to undo race result')
 
-    if (error || !lastRace) return { success: false, message: 'No race to undo' }
-
-    // Reset participants
-    const { error: pErr } = await supabase
-        .from('race_participants')
-        .update({ result_rank: null, result_points: null, extra_point: false })
-        .eq('race_id', lastRace.id)
-
-    if (pErr) throw new Error('Failed to reset participants')
-
-    // Reset race status
-    const { error: rErr } = await supabase
-        .from('races')
-        .update({ status: 'pending' })
-        .eq('id', lastRace.id)
-
-    if (rErr) throw new Error('Failed to reset race status')
-
-    revalidatePath('/competition/[id]')
+    revalidatePath('/competition/[id]/live', 'page')
     return { success: true }
 }
