@@ -139,7 +139,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                 <h2 className="text-xs font-bold flex items-center gap-1.5 text-purple-400 uppercase tracking-wider">
                                     <Users className="w-3.5 h-3.5" /> Pilotos
                                 </h2>
-                                <PlayerLeaderboard stats={playerStandings} competitionName={compName} competitionDate={compDate} compact={true} />
+                                <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} compact={true} />
                             </div>
                         </div>
                     </div>
@@ -192,7 +192,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                 <h2 className="text-sm font-bold flex items-center gap-2 text-purple-400 uppercase tracking-wider">
                                     <Users className="w-4 h-4" /> Pilotos
                                 </h2>
-                                <PlayerLeaderboard stats={playerStandings} competitionName={compName} competitionDate={compDate} />
+                                <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />
                             </div>
                         </div>
                     </div>

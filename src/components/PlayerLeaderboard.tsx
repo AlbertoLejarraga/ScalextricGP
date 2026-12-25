@@ -1,23 +1,25 @@
 'use client'
 
-import { PlayerStats } from "@/types/database";
+import type { PlayerStats, Team } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import Link from "next/link";
 import { PilotCardDialog } from "./PilotCard";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
 export function PlayerLeaderboard({ 
     stats, 
+    teams,
     competitionName, 
     competitionDate,
     compact = false
 }: { 
     stats: PlayerStats[], 
+    teams: Pick<Team, 'id' | 'name' | 'color'>[],
     competitionName?: string, 
     competitionDate?: string,
     compact?: boolean 
 }) {
+    const teamsById = new Map(teams.map(({ id, name, color }) => [id, { name, color: color ?? '#ffffff' }]));
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader className={compact ? "py-2.5 px-4" : ""}>
@@ -45,14 +47,14 @@ export function PlayerLeaderboard({
                                     </TableCell>
                                     <TableCell className="p-2">
                                         <div className="flex items-center gap-2">
-                                            {(s as any).avatar_url ? (
-                                                <img src={(s as any).avatar_url} className="w-6 h-6 rounded-lg object-cover hidden sm:block border border-white/10" />
+                                            {s.avatar_url ? (
+                                                <img src={s.avatar_url} alt="" className="w-6 h-6 rounded-lg object-cover hidden sm:block border border-white/10" />
                                             ) : null}
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-1.5 min-w-0">
                                                     <span className="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-none uppercase tracking-tight">{s.player_name}</span>
-                                                    {(s as any).current_streak >= 3 && (
-                                                        <div className="flex items-center gap-0.5" title={`${(s as any).current_streak} victorias seguidas`}>
+                                                    {(s.current_streak ?? 0) >= 3 && (
+                                                        <div className="flex items-center gap-0.5" title={`${s.current_streak} victorias seguidas`}>
                                                             <span className="text-orange-500 animate-pulse text-[10px]">🔥</span>
                                                             <span className="text-yellow-500 text-[10px]">👑</span>
                                                         </div>
@@ -66,18 +68,16 @@ export function PlayerLeaderboard({
                                     </TableCell>
                                     <TableCell className="text-center p-2">
                                         <PilotCardDialog
-                                            // @ts-ignore
-                                            player={{ name: s.player_name, avatar_url: (s as any).avatar_url, number: (s as any).player_number || '?' }}
-                                            // @ts-ignore
-                                            team={{ name: (s as any).team_name || 'SCALEXTRIC', color: (s as any).team_color || '#ffffff' }}
+                                            player={{ name: s.player_name, avatar_url: s.avatar_url, number: s.player_number || '?' }}
+                                            team={teamsById.get(s.team_id) ?? { name: 'SCALEXTRIC', color: '#ffffff' }}
                                             stats={s}
                                         />
                                     </TableCell>
                                     <TableCell className="text-center font-mono text-xs text-neutral-400 p-2">
-                                        {(s as any).wins || 0}
+                                        {s.wins ?? 0}
                                     </TableCell>
                                     <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs p-2">
-                                        {(s.total_points / ((s as any).races_played || 1)).toFixed(1)}
+                                        {(s.total_points / (s.races_played || 1)).toFixed(1)}
                                     </TableCell>
                                 </TableRow>
                             ))}
