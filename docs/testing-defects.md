@@ -2,7 +2,7 @@
 
 This register collects source-confirmed gaps for follow-up fix and regression-test work after the current testing battery. It is not a fix plan, and listed expectations are not claims about behavior already implemented.
 
-**Review basis:** source inspection on December 19, 2026. No live backend was inspected, and none of these entries represents a reproduced production incident or confirmed exploitation. “Confirmed” means the described code path is visible in repository source; multi-write and concurrency outcomes remain risks until exercised. Priorities are tentative: P1 = data integrity, P2 = correctness or recovery, P3 = lower-impact behavior or a product-rule question. All entries remain **Unfixed** pending verification and separate implementation work.
+**Review basis:** source inspection on December 19, 2026. No live backend was inspected, and none of these entries represents a reproduced production incident or confirmed exploitation. “Confirmed” means the described code path was visible in repository source at the time of review. Priorities are tentative: P1 = data integrity, P2 = correctness or recovery, P3 = lower-impact behavior or a product-rule question. Statuses below describe that snapshot, not the current release. Follow-up pull requests use these IDs; [Tournament rules](domain.md) and [Known limitations](known-limitations.md) describe current behavior.
 
 | ID | Priority / status | Source evidence and impact | Targeted future regression scenario |
 | --- | --- | --- | --- |

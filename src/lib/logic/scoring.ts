@@ -19,6 +19,13 @@ export function calculatePoints(rank: number, totalPlayers: number): number {
     return (totalPlayers + 1) - rank;
 }
 
+function hasScoredResult(
+    part: RaceParticipant
+): part is RaceParticipant & { result_rank: number; result_points: number } {
+    return part.result_rank != null && Number.isInteger(part.result_rank) && part.result_rank > 0
+        && part.result_points != null;
+}
+
 /**
  * Recalculates the full team standings from raw race results.
  * This ensures "Rankings should always be recalculated... never stored".
@@ -27,40 +34,49 @@ export function calculateTeamStandings(
     teams: Team[],
     allParticipants: RaceParticipant[]
 ): TeamStats[] {
-    const statsMap = new Map<string, TeamStats>();
+    const statsMap = new Map<string, { stat: TeamStats; scoredRaceIds: Set<string> }>();
 
     // Initialize
     teams.forEach(team => {
         statsMap.set(team.id, {
-            team_id: team.id,
-            team_name: team.name,
-            team_color: team.color,
-            total_points: 0,
-            wins: 0,
-            seconds: 0,
-            thirds: 0,
-            fourths: 0,
-            rank: 0
+            stat: {
+                team_id: team.id,
+                team_name: team.name,
+                team_color: team.color,
+                total_points: 0,
+                average_points: 0,
+                wins: 0,
+                seconds: 0,
+                thirds: 0,
+                fourths: 0,
+                rank: 0
+            },
+            scoredRaceIds: new Set<string>()
         });
     });
 
     // Aggregate
     for (const part of allParticipants) {
-        if (!part.result_rank || !part.result_points) continue;
+        if (!hasScoredResult(part)) continue;
 
-        const stat = statsMap.get(part.team_id);
-        if (stat) {
-            stat.total_points += part.result_points;
-            if (part.extra_point) stat.total_points += 1;
-            if (part.result_rank === 1) stat.wins++;
-            if (part.result_rank === 2) stat.seconds++;
-            if (part.result_rank === 3) stat.thirds++;
-            if (part.result_rank === 4) stat.fourths++;
-        }
+        const teamStats = statsMap.get(part.team_id);
+        if (!teamStats) continue;
+
+        const { stat, scoredRaceIds } = teamStats;
+        scoredRaceIds.add(part.race_id);
+        stat.total_points += part.result_points;
+        if (part.extra_point) stat.total_points += 1;
+        if (part.result_rank === 1) stat.wins++;
+        if (part.result_rank === 2) stat.seconds++;
+        if (part.result_rank === 3) stat.thirds++;
+        if (part.result_rank === 4) stat.fourths++;
     }
 
     // Sort
-    const sortedStats = Array.from(statsMap.values()).sort((a, b) => {
+    const sortedStats = Array.from(statsMap.values(), ({ stat, scoredRaceIds }) => {
+        stat.average_points = scoredRaceIds.size > 0 ? stat.total_points / scoredRaceIds.size : 0;
+        return stat;
+    }).sort((a, b) => {
         // 1. Total Points
         if (b.total_points !== a.total_points) return b.total_points - a.total_points;
         // 2. Wins
@@ -85,7 +101,7 @@ export function calculatePlayerStandings(
     allParticipants: (RaceParticipant & { player: { id: string, name: string, number: string, avatar_url?: string } })[],
     races?: Race[]
 ): PlayerStats[] {
-    const statsMap = new Map<string, PlayerStats>();
+    const statsMap = new Map<string, PlayerStats & { wins: number }>();
 
     for (const part of allParticipants) {
         if (!part.player) continue;
@@ -101,25 +117,22 @@ export function calculatePlayerStandings(
                 total_points: 0,
                 average_points: 0,
                 best_rank: null,
-                wins: 0, // Add wins for sorting if needed
+                wins: 0,
                 avatar_url: part.player.avatar_url
-            } as any; // Using explicit type casting if PlayerStats definition is missing some fields
-            statsMap.set(part.player_id, stat!);
+            };
+            statsMap.set(part.player_id, stat);
         }
 
-        if (part.result_rank && part.result_points !== null && part.result_points !== undefined) {
-            stat!.races_played++;
-            stat!.total_points += part.result_points;
-            if (part.extra_point) stat!.total_points += 1;
+        if (!hasScoredResult(part)) continue;
 
-            // Best Rank (lower is better, ignoring null/0)
-            if (part.result_rank > 0) {
-                if (stat!.best_rank === null || part.result_rank < stat!.best_rank) {
-                    stat!.best_rank = part.result_rank;
-                }
-                if (part.result_rank === 1) (stat as any).wins++;
-            }
+        stat.races_played++;
+        stat.total_points += part.result_points;
+        if (part.extra_point) stat.total_points += 1;
+
+        if (stat.best_rank === null || part.result_rank < stat.best_rank) {
+            stat.best_rank = part.result_rank;
         }
+        if (part.result_rank === 1) stat.wins++;
     }
 
     // Streak logic if races are provided
@@ -130,23 +143,13 @@ export function calculatePlayerStandings(
 
         for (const stat of statsMap.values()) {
             let currentStreak = 0;
-            let maxStreak = 0;
 
             for (const race of finishedRaces) {
                 const p = allParticipants.find(ap => ap.race_id === race.id && ap.player_id === stat.player_id);
-                if (p && p.result_rank === 1) {
-                    currentStreak++;
-                } else if (p) {
-                    currentStreak = 0;
-                }
-                // if not in race, we don't break streak? usually streaks are for consecutive races played
-                // but here it's about wins in the competition, so if they don't play a race it doesn't break it
-                // but let's stick to "consecutive finishes in 1st place among races they participated in"
-                // OR "consecutive wins in the overall race sequence"
-                // User said "3 victorias seguidas", usually means consecutive races where they won.
-                if (currentStreak > maxStreak) maxStreak = currentStreak;
+                if (!p || !hasScoredResult(p)) continue;
+                currentStreak = p.result_rank === 1 ? currentStreak + 1 : 0;
             }
-            (stat as any).current_streak = currentStreak;
+            stat.current_streak = currentStreak;
         }
     }
 
@@ -156,7 +159,7 @@ export function calculatePlayerStandings(
     }
 
     // Sort
-    return Array.from(statsMap.values()).sort((a: any, b: any) => {
+    return Array.from(statsMap.values()).sort((a, b) => {
         if (b.total_points !== a.total_points) return b.total_points - a.total_points;
         return b.wins - a.wins;
     });

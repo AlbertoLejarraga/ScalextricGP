@@ -84,7 +84,7 @@ export default function SetupPage() {
     }
 
     const handleAddPlayer = async (teamId: string, name: string, number: string, avatarUrl?: string) => {
-        if (!name || !number) return
+        if (!name || !number) return false
         setErrorMessage(null)
         try {
             const p = await addPlayer(teamId, name, number, avatarUrl)
@@ -94,8 +94,10 @@ export default function SetupPage() {
                 }
                 return t
             }))
-        } catch (e: any) {
-            setErrorMessage(e.message || 'Error al añadir piloto')
+            return true
+        } catch (e) {
+            setErrorMessage(e instanceof Error && e.message ? e.message : 'Error al añadir piloto')
+            return false
         }
     }
 
