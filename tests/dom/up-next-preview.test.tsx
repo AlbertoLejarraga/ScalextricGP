@@ -88,10 +88,16 @@ test('moves the selected queued race, locks controls while pending and blocks mo
     moveRace.mockReturnValueOnce(pending.promise)
     render(<UpNextPreview competitionId={competitionId} races={races} />)
 
-    const [thirdUp, thirdDown] = queuedRace(3).getAllByRole('button')
-    const [lastUp, lastDown] = queuedRace(4).getAllByRole('button')
+    const thirdUp = screen.getByRole('button', { name: 'Subir carrera 3' })
+    const thirdDown = screen.getByRole('button', { name: 'Bajar carrera 3' })
+    const lastUp = screen.getByRole('button', { name: 'Subir carrera 4' })
+    const lastDown = screen.getByRole('button', { name: 'Bajar carrera 4' })
     expect(lastDown).toBeDisabled()
-    await user.click(thirdDown)
+    await user.tab()
+    expect(thirdUp).toHaveFocus()
+    await user.tab()
+    expect(thirdDown).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(moveRace).toHaveBeenCalledExactlyOnceWith(competitionId, 'race-3', 'down')
     for (const button of [thirdUp, thirdDown, lastUp, lastDown]) expect(button).toBeDisabled()
     await user.click(lastUp)
@@ -105,4 +111,23 @@ test('moves the selected queued race, locks controls while pending and blocks mo
     await user.click(lastUp)
     expect(moveRace).toHaveBeenCalledTimes(2)
     expect(moveRace).toHaveBeenNthCalledWith(2, competitionId, 'race-4', 'up')
+})
+
+test.each(['returned failure', 'rejection'])('announces a queue move %s and allows retrying', async failure => {
+    const user = userEvent.setup()
+    if (failure === 'returned failure') {
+        moveRace.mockResolvedValueOnce({ success: false, error: 'Race not found or already finished' })
+    } else {
+        moveRace.mockRejectedValueOnce(new Error('Write failed'))
+    }
+    render(<UpNextPreview competitionId={competitionId} races={races} />)
+
+    const move = screen.getByRole('button', { name: 'Subir carrera 3' })
+    await user.click(move)
+    expect(await screen.findByRole('alert')).toHaveTextContent(failure === 'returned failure'
+        ? 'Race not found or already finished' : 'No se pudo mover la carrera. Vuelve a intentarlo.')
+    expect(move).toBeEnabled()
+    await user.click(move)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(moveRace).toHaveBeenCalledTimes(2)
 })

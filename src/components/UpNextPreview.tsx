@@ -2,11 +2,10 @@
 
 import { RaceParticipant, Team, Player } from "@/types/database"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { ArrowRight, Clock, ChevronUp, ChevronDown } from 'lucide-react'
-import { Button } from "@/components/ui/button"
+import { Clock, ChevronUp, ChevronDown } from 'lucide-react'
 import { useUIStore } from "@/store/ui-store"
 import { moveRaceOrder } from "@/actions/competition"
-import { useTransition } from "react"
+import { useState, useTransition } from "react"
 
 // Define enhanced type manually since generated types might be slightly off
 type RaceDetails = {
@@ -26,6 +25,20 @@ export function UpNextPreview({
 }) {
     const { raceDuration } = useUIStore()
     const [isPending, startTransition] = useTransition()
+    const [moveError, setMoveError] = useState<string | null>(null)
+
+    const handleMove = (raceId: string, direction: 'up' | 'down') => {
+        setMoveError(null)
+        const fallback = 'No se pudo mover la carrera. Vuelve a intentarlo.'
+        startTransition(async () => {
+            try {
+                const result = await moveRaceOrder(competitionId, raceId, direction)
+                if (!result.success) setMoveError(result.error || fallback)
+            } catch {
+                setMoveError(fallback)
+            }
+        })
+    }
 
     if (!races || races.length === 0) return null
 
@@ -107,6 +120,7 @@ export function UpNextPreview({
                         <h4 className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
                             Partidas En Cola ({later.length})
                         </h4>
+                        {moveError && <p role="alert" className="text-xs text-red-400">{moveError}</p>}
                         <div className={`${compact ? "max-h-[140px]" : "max-h-[400px]"} overflow-y-auto pr-1 space-y-1.5 custom-scrollbar`}>
                             {later.map((race, idx) => (
                                 <div key={race.id} className="bg-neutral-900/60 p-2 rounded border border-white/5 flex items-center gap-3 text-xs group transition-opacity relative hover:bg-neutral-800/40">
@@ -123,16 +137,18 @@ export function UpNextPreview({
                                     <div className="text-[11px] font-mono font-bold text-neutral-500 group-hover:text-blue-400 transition-colors mr-1 shrink-0">
                                         {getEstimatedTime(idx + 1)}
                                     </div>
-                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity disabled:pointer-events-none shrink-0">
+                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity disabled:pointer-events-none shrink-0">
                                         <button 
-                                            onClick={() => startTransition(async () => { await moveRaceOrder(competitionId, race.id, 'up') })}
+                                            aria-label={`Subir carrera ${race.order_index}`}
+                                            onClick={() => handleMove(race.id, 'up')}
                                             disabled={isPending}
                                             className="p-0.5 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
                                         >
                                             <ChevronUp className="w-3.5 h-3.5" />
                                         </button>
                                         <button 
-                                            onClick={() => startTransition(async () => { await moveRaceOrder(competitionId, race.id, 'down') })}
+                                            aria-label={`Bajar carrera ${race.order_index}`}
+                                            onClick={() => handleMove(race.id, 'down')}
                                             disabled={isPending || idx === later.length - 1}
                                             className="p-0.5 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors disabled:opacity-50"
                                         >

@@ -30,7 +30,7 @@ async function attachAvatar(user: ReturnType<typeof userEvent.setup>, container:
 
 beforeEach(() => {
     upload.mockReset()
-    onAdd.mockReset().mockResolvedValue(undefined)
+    onAdd.mockReset().mockResolvedValue(true)
     vi.stubGlobal('alert', vi.fn())
 })
 
@@ -62,10 +62,10 @@ test('prefills a historical driver and reuses their avatar without uploading a f
     expect(await screen.findByText('Subir Avatar')).toBeInTheDocument()
 })
 
-test('uploads the selected file before adding the driver and resets only after the add resolves', async () => {
+test('uploads the selected file before adding the driver and resets only after a successful add', async () => {
     const user = userEvent.setup()
     const pendingUpload = Promise.withResolvers<string>()
-    const pendingAdd = Promise.withResolvers<void>()
+    const pendingAdd = Promise.withResolvers<boolean>()
     upload.mockReturnValueOnce(pendingUpload.promise)
     onAdd.mockReturnValueOnce(pendingAdd.promise)
     const { container } = render(<AddPlayerForm onAdd={onAdd} />)
@@ -83,15 +83,34 @@ test('uploads the selected file before adding the driver and resets only after t
 
     await act(async () => pendingUpload.resolve('/avatars/ada.png'))
     expect(onAdd).toHaveBeenCalledExactlyOnceWith('Ada', '7', '/avatars/ada.png')
+    expect(button).toBeDisabled()
     expect(screen.getByPlaceholderText('Nombre')).toHaveValue('Ada')
     expect(screen.getByPlaceholderText('#')).toHaveValue('7')
     expect(screen.getByText(file.name)).toBeInTheDocument()
 
-    await act(async () => pendingAdd.resolve())
+    await act(async () => pendingAdd.resolve(true))
     expect(screen.getByPlaceholderText('Nombre')).toHaveValue('')
     expect(screen.getByPlaceholderText('#')).toHaveValue('')
     expect(screen.getByText('Subir Avatar')).toBeInTheDocument()
     expect(addButton()).toBeDisabled()
+})
+
+test('clears the inherited avatar when the next history profile has no avatar', async () => {
+    const user = userEvent.setup()
+    render(<AddPlayerForm onAdd={onAdd} existingPlayers={[
+        { name: 'Bea', number: '12', avatar_url: '/avatars/bea.png' },
+        { name: 'Cora', number: '2', avatar_url: null },
+    ]} />)
+
+    await user.click(screen.getByTitle('Usar existente'))
+    await user.click(within(screen.getByRole('dialog')).getByText('Bea'))
+    expect(screen.getByText('Imagen Recuperada')).toBeInTheDocument()
+    await user.click(screen.getByTitle('Usar existente'))
+    await user.click(within(screen.getByRole('dialog')).getByText('Cora'))
+    expect(screen.queryByText('Imagen Recuperada')).not.toBeInTheDocument()
+    await user.click(addButton())
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith('Cora', '2', undefined)
+    expect(upload).not.toHaveBeenCalled()
 })
 
 test('alerts on an upload error, preserves the entry and does not add the driver', async () => {

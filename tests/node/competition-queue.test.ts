@@ -3,10 +3,14 @@ import { addExtraRound, moveRaceOrder, reorganizePendingRaces } from '@/actions/
 import type { CompetitionConfig, Player, Race, RaceParticipant, Team } from '@/types/database'
 import { createSupabaseDouble, fail, respond } from '../support/supabase-double'
 
-const { createClient, revalidatePath } = vi.hoisted(() => ({
-    createClient: vi.fn<() => Promise<ReturnType<typeof createSupabaseDouble>['client']>>(),
-    revalidatePath: vi.fn<(path: string) => void>(),
-}))
+const { createClient, revalidatePath, rpc } = vi.hoisted(() => {
+    const rpc = vi.fn<(name: string, args: AppendScheduleArgs) => Promise<RpcResponse>>()
+    return {
+        createClient: vi.fn<() => Promise<ReturnType<typeof createSupabaseDouble>['client'] & { rpc: typeof rpc }>>(),
+        revalidatePath: vi.fn<(path: string) => void>(),
+        rpc,
+    }
+})
 
 vi.mock('@/lib/supabase', () => ({ createClient }))
 vi.mock('next/cache', () => ({ revalidatePath }))
@@ -16,6 +20,14 @@ type Roster = Pick<Team, 'id'> & { players: Pick<Player, 'id'>[] }
 type RaceOrder = Pick<Race, 'id' | 'order_index'>
 type QueueRace = RaceOrder & Pick<Race, 'status'>
 type ParticipantLink = Pick<RaceParticipant, 'race_id' | 'team_id' | 'player_id'>
+type Entrant = Omit<ParticipantLink, 'race_id'>
+type AppendScheduleArgs = {
+    p_competition_id: string
+    p_schedule: Entrant[][]
+    p_drivers_per_team: number
+    p_expected_max_order: number
+}
+type RpcResponse = { data: boolean | null; error: { code: string; message: string } | null }
 
 const competitionId = 'competition-1'
 const competitionPath = `/competition/${competitionId}`
@@ -23,18 +35,13 @@ const rosters = [
     { id: 'red', players: [{ id: 'red-3' }, { id: 'red-1' }, { id: 'red-2' }] },
     { id: 'blue', players: [{ id: 'blue-2' }, { id: 'blue-3' }, { id: 'blue-1' }] },
 ] satisfies Roster[]
-const existingOrders = [6, 1, 4, 2].map(order_index => ({ order_index }))
-const extraRaces = [
-    { id: 'extra-c', order_index: 7 },
-    { id: 'extra-a', order_index: 8 },
-    { id: 'extra-b', order_index: 9 },
-] satisfies RaceOrder[]
+const maxOrder = 6
 
 let db: ReturnType<typeof createSupabaseDouble>
 
 beforeEach(() => {
     db = createSupabaseDouble()
-    createClient.mockResolvedValue(db.client)
+    createClient.mockResolvedValue({ ...db.client, rpc })
 })
 
 afterEach(() => {
@@ -49,29 +56,22 @@ function configRead(driversPerTeam: number) {
 }
 
 function queueExtraRoundReads(driversPerTeam: number) {
-    db.queue(configRead(driversPerTeam), respond('teams', 'select', rosters), respond('races', 'select', existingOrders))
+    db.queue(configRead(driversPerTeam), respond('teams', 'select', rosters), respond('races', 'select', [{ order_index: maxOrder }]))
 }
 
-function expectExtraRoundInsert() {
-    expect(db.calls[3]).toMatchObject({
-        table: 'races',
-        operation: 'insert',
-        columns: 'id, order_index',
-        orders: [['order_index']],
+function expectExtraRoundRequest(fielded: number) {
+    const grids = rpc.mock.calls[0]?.[1].p_schedule ?? []
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('write_competition_schedule', {
+        p_competition_id: competitionId,
+        p_schedule: grids,
+        p_drivers_per_team: fielded,
+        p_expected_max_order: maxOrder,
     })
-    expect(db.calls[3].payload).toStrictEqual([7, 8, 9].map(order_index => ({
-        competition_id: competitionId,
-        order_index,
-        status: 'pending',
-    })))
-}
 
-function expectExtraRoundGrids(fielded: number) {
-    const links = db.calls[4].payload as ParticipantLink[]
-    expect(links).toHaveLength(3 * 2 * fielded)
-    for (const race of extraRaces) {
-        const grid = links.filter(link => link.race_id === race.id)
+    expect(grids).toHaveLength(3)
+    for (const grid of grids) {
         expect(grid).toHaveLength(2 * fielded)
+        grid.forEach(entrant => expect(Object.keys(entrant).sort()).toStrictEqual(['player_id', 'team_id']))
         for (const team of rosters) {
             const starters = grid.filter(link => link.team_id === team.id).map(link => link.player_id)
             expect(starters).toHaveLength(fielded)
@@ -79,105 +79,139 @@ function expectExtraRoundGrids(fielded: number) {
             expect(team.players.map(player => player.id)).toEqual(expect.arrayContaining(starters))
         }
     }
+    const links = grids.flat()
     for (const team of rosters) {
         for (const player of team.players) {
             expect(links.filter(link => link.team_id === team.id && link.player_id === player.id)).toHaveLength(fielded)
         }
     }
-    return (raceId: string) => links.filter(link => link.race_id === raceId).map(link => link.player_id).sort()
-}
-
-function expectActivationWithoutConfigChange() {
-    expect(db.calls[5]).toMatchObject({ table: 'competitions', operation: 'update', filters: [['id', competitionId]] })
-    expect(db.calls[5].payload).toStrictEqual({ status: 'active' })
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(competitionPath)
+    return grids.map(grid => grid.map(link => link.player_id).sort())
 }
 
 describe('addExtraRound', () => {
-    test('appends three classic races after the maximum order and fields each driver once', async () => {
+    test('submits three classic grids after the maximum order and fields each driver once', async () => {
         vi.spyOn(Math, 'random').mockReturnValue(0.99).mockReturnValueOnce(0).mockReturnValueOnce(0)
         queueExtraRoundReads(1)
-        db.queue(
-            respond('races', 'insert', extraRaces),
-            respond('race_participants', 'insert'),
-            respond('competitions', 'update'),
-        )
+        rpc.mockResolvedValue({ data: true, error: null })
 
         await expect(addExtraRound(competitionId)).resolves.toStrictEqual({ success: true })
 
-        expect(db.calls.slice(0, 3)).toStrictEqual([
+        expect(db.calls).toStrictEqual([
             {
                 table: 'competitions', operation: 'select', columns: 'config',
                 filters: [['id', competitionId]], orders: [], single: true,
             },
             { table: 'teams', operation: 'select', columns: 'id, players(id)', filters: [['competition_id', competitionId]], orders: [] },
-            { table: 'races', operation: 'select', columns: 'order_index', filters: [['competition_id', competitionId]], orders: [] },
+            {
+                table: 'races', operation: 'select', columns: 'order_index', filters: [['competition_id', competitionId]],
+                orders: [['order_index', { ascending: false }]], limit: 1,
+            },
         ])
-        expectExtraRoundInsert()
-        const driversFor = expectExtraRoundGrids(1)
-        expect(extraRaces.map(race => driversFor(race.id))).toStrictEqual([
+        expect(expectExtraRoundRequest(1)).toStrictEqual([
             ['blue-2', 'red-1'], ['blue-3', 'red-2'], ['blue-1', 'red-3'],
         ])
-        expectActivationWithoutConfigChange()
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(competitionPath)
+        expect(rpc).toHaveBeenCalledBefore(revalidatePath)
     })
 
     test('continues the two-driver rotation from the previous maximum order rather than the number of rows', async () => {
         queueExtraRoundReads(2)
-        db.queue(
-            respond('races', 'insert', extraRaces),
-            respond('race_participants', 'insert'),
-            respond('competitions', 'update'),
-        )
+        rpc.mockResolvedValue({ data: true, error: null })
 
         await expect(addExtraRound(competitionId)).resolves.toStrictEqual({ success: true })
 
-        expectExtraRoundInsert()
-        const driversFor = expectExtraRoundGrids(2)
-        expect(driversFor(extraRaces[0].id)).toStrictEqual(['blue-2', 'blue-3', 'red-1', 'red-3'])
-        expect(driversFor(extraRaces[1].id)).toStrictEqual(['blue-1', 'blue-3', 'red-1', 'red-2'])
-        expectActivationWithoutConfigChange()
+        const drivers = expectExtraRoundRequest(2)
+        expect(drivers[0]).toStrictEqual(['blue-2', 'blue-3', 'red-1', 'red-3'])
+        expect(drivers[1]).toStrictEqual(['blue-1', 'blue-3', 'red-1', 'red-2'])
+        expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(competitionPath)
+    })
+
+    test('stops without writes after a failed config lookup', async () => {
+        db.queue(fail('competitions', 'select', 'read unavailable'))
+
+        await expect(addExtraRound(competitionId)).rejects.toThrow('Failed to fetch competition config: read unavailable')
+
+        expect(rpc).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('rejects a malformed drivers-per-team setting before generating a grid', async () => {
+        db.queue(configRead(1.5))
+
+        await expect(addExtraRound(competitionId)).rejects.toThrow('Invalid drivers per team')
+
+        expect(rpc).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     test.each([
         { description: 'the team lookup fails', read: fail('teams', 'select', 'read unavailable'), message: 'Failed to fetch teams' },
         { description: 'the lookup returns null', read: respond('teams', 'select'), message: 'Failed to fetch teams' },
         { description: 'there are no teams', read: respond('teams', 'select', []), message: 'No teams found' },
+        {
+            description: 'the current rosters are uneven',
+            read: respond('teams', 'select', [rosters[0], { ...rosters[1], players: rosters[1].players.slice(0, 2) }]),
+            message: 'An extra round requires equally sized rosters with enough drivers per team',
+        },
     ])('stops without writes when $description', async ({ read, message }) => {
         db.queue(configRead(2), read)
 
         await expect(addExtraRound(competitionId)).rejects.toThrow(message)
 
+        expect(rpc).not.toHaveBeenCalled()
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
-    test('stops before inserts after a failed existing-order lookup', async () => {
+    test('stops before calling the RPC after a failed existing-order lookup', async () => {
         db.queue(configRead(2), respond('teams', 'select', rosters), fail('races', 'select', 'read unavailable'))
 
         await expect(addExtraRound(competitionId)).rejects.toThrow('Failed to fetch races')
 
+        expect(rpc).not.toHaveBeenCalled()
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('passes an empty queue snapshot to the RPC for its started-state check', async () => {
+        db.queue(configRead(2), respond('teams', 'select', rosters), respond('races', 'select', []))
+        rpc.mockResolvedValue({
+            data: null,
+            error: { code: 'PGS03', message: 'An extra round requires an already-started competition with races' },
+        })
+
+        await expect(addExtraRound(competitionId)).rejects.toThrow('An extra round requires an already-started competition with races')
+
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('write_competition_schedule', expect.objectContaining({ p_expected_max_order: 0 }))
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     test.each([
-        { description: 'the race insert fails', write: fail('races', 'insert', 'write unavailable'), message: 'Failed to create extra races: write unavailable' },
-        { description: 'the race insert returns null', write: respond('races', 'insert'), message: 'Failed to create extra races:' },
-    ])('does not insert participants when $description', async ({ write, message }) => {
+        { stage: 'race insert', code: '42501', dbMessage: 'Race insert denied' },
+        { stage: 'participant insert', code: '23503', dbMessage: 'Participant foreign key violation' },
+        { stage: 'status update', code: '42501', dbMessage: 'Competition update denied' },
+        { stage: 'ineffective status update', code: 'PGS04', dbMessage: 'Competition status or config did not persist' },
+        { stage: 'stale append', code: 'PGS05', dbMessage: 'The race queue changed. Please retry adding the extra round.' },
+        { stage: 'unrelated unique violation', code: '23505', dbMessage: 'duplicate key violates unique constraint race_participants_race_id_player_id_key' },
+        { stage: 'classified legacy constraint', code: 'PGS06', dbMessage: 'Migration 02 is required to field multiple drivers per team' },
+    ])('rejects without revalidating or retrying after $stage', async ({ code, dbMessage }) => {
         queueExtraRoundReads(2)
-        db.queue(write)
+        rpc.mockResolvedValue({ data: null, error: { code, message: dbMessage } })
+        const message = code === 'PGS06'
+            ? /La base de datos tiene activa la restricción de 1 piloto por escudería.*migración 02/
+            : `Failed to add extra round: ${dbMessage}`
 
         await expect(addExtraRound(competitionId)).rejects.toThrow(message)
 
-        expectExtraRoundInsert()
+        expectExtraRoundRequest(2)
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
-    test('does not activate or revalidate after a failed participant insert', async () => {
+    test('requires a positive acknowledgement before revalidating', async () => {
         queueExtraRoundReads(2)
-        db.queue(respond('races', 'insert', extraRaces), fail('race_participants', 'insert', 'write unavailable'))
+        rpc.mockResolvedValue({ data: null, error: null })
 
-        await expect(addExtraRound(competitionId)).rejects.toThrow('Failed to insert participants: write unavailable')
+        await expect(addExtraRound(competitionId)).rejects.toThrow('Failed to add extra round')
 
-        expectExtraRoundGrids(2)
+        expectExtraRoundRequest(2)
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })
@@ -205,6 +239,13 @@ describe('reorganizePendingRaces', () => {
 
         await expect(reorganizePendingRaces(competitionId)).resolves.toStrictEqual({ success: true })
 
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test('does not attempt to reorder when the competition configuration cannot be read', async () => {
+        db.queue(fail('competitions', 'select', 'read unavailable'))
+        await expect(reorganizePendingRaces(competitionId)).rejects.toThrow('Failed to fetch competition config')
+        expect(db.calls).toHaveLength(1)
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
@@ -257,6 +298,17 @@ describe('reorganizePendingRaces', () => {
         }
         expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(competitionPath)
     })
+
+    test('reports a failed race-order write without revalidating as a success', async () => {
+        db.queue(
+            configRead(1), respond('races', 'select', races), respond('race_participants', 'select', links),
+            respond('teams', 'select', teams),
+            respond('races', 'update'), fail('races', 'update', 'write unavailable'),
+            respond('races', 'update'), respond('races', 'update'),
+        )
+        await expect(reorganizePendingRaces(competitionId)).rejects.toThrow('Failed to reorganize race order')
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
 })
 
 describe('moveRaceOrder', () => {
@@ -303,6 +355,13 @@ describe('moveRaceOrder', () => {
 
         await expect(moveRaceOrder(competitionId, 'race-b', 'up')).rejects.toThrow('Failed to fetch races')
 
+        expect(revalidatePath).not.toHaveBeenCalled()
+    })
+
+    test.each([0, 1])('fails without revalidating if swap write %i returns an error', async failedWrite => {
+        db.queue(respond('races', 'select', pending), ...[0, 1].map(index => index === failedWrite
+            ? fail('races', 'update', 'write unavailable') : respond('races', 'update')))
+        await expect(moveRaceOrder(competitionId, 'race-b', 'up')).rejects.toThrow('Failed to move race in the queue')
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 })
