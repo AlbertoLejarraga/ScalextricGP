@@ -11,8 +11,15 @@ export function UndoButton({ competitionId, disabled }: { competitionId: string,
     const handleUndo = async () => {
         if (!confirm('Are you sure you want to delete the last race result?')) return
         setLoading(true)
-        await undoLastRace(competitionId)
-        setLoading(false)
+        const fallbackMessage = 'Failed to undo race result'
+        try {
+            const result = await undoLastRace(competitionId)
+            if (!result.success) alert(result.message || fallbackMessage)
+        } catch (error) {
+            alert(error instanceof Error && error.message ? error.message : fallbackMessage)
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (

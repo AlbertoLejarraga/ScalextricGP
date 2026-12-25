@@ -16,7 +16,7 @@ export async function updateGlobalPlayerAvatar(playerId: string, avatarUrl: stri
     }
 
     // 2. Update existing competition players to sync avatar
-    await supabase
+    const { error: syncError } = await supabase
         .from('players')
         .update({ avatar_url: avatarUrl })
         .eq('global_player_id', playerId)
@@ -24,4 +24,7 @@ export async function updateGlobalPlayerAvatar(playerId: string, avatarUrl: stri
     revalidatePath('/stats')
     revalidatePath(`/stats/${playerId}`)
     revalidatePath('/') // Revalidate home for any live views
+    return syncError
+        ? { success: false, message: 'El avatar del perfil se guardó, pero no se sincronizó con las competiciones.' } as const
+        : { success: true } as const
 }
