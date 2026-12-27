@@ -6,7 +6,7 @@ The test suite uses Vitest 5 with separate Node and jsdom projects ([configurati
 
 - **Node project:** scheduling and scoring logic, UI store, server actions through a Supabase test double, and a small UI dependency/render smoke test. These are unit/component tests; the action double does not establish actual database semantics.
 - **jsdom project:** selected setup, race entry, avatars, queue controls, standings, winner dialog, QR and store/component behavior through React Testing Library. jsdom is not a real browser or the Next.js request/navigation/hydration runtime.
-- **Not covered as integration behavior:** async Server Component pages, actual Next.js request runtime, browser navigation/hydration/layout, native file validation and serialization, real PNG exports, Supabase persistence/storage/RLS, and database concurrency or transaction atomicity. Avatar editor tests use an adapter that bypasses native file-input validation. No test establishes deployed behavior.
+- **Not covered by Vitest:** async Server Component pages, actual Next.js request runtime, browser navigation/hydration/layout, native file validation and serialization, real PNG exports, Supabase persistence/storage/RLS, and database concurrency or transaction atomicity. Avatar editor tests use an adapter that bypasses native file-input validation. No test establishes deployed behavior.
 
 The V8 coverage configuration includes application JavaScript/TypeScript under `src/` and excludes declaration files, `src/types/`, and the experimental `src/lib/pairing_solver.ts`. Zero-coverage production files remain in the report. It enforces global floors of 74% statements, 59% branches, 66% functions, and 74% lines, plus path-specific floors for scheduling logic, selected actions, `RaceInput`, and setup. The exact thresholds are in [`vitest.config.mts`](../vitest.config.mts). Thresholds are regression floors, not a measure of test quality or proof of untested behavior. A coverage percentage is a snapshot, not a permanent value; the measured modernization snapshot (December 19, 2026) contained 153 tests in 20 test files and measured 74.44% statements, 59.94% branches, 66.92% functions, and 74.50% lines across 44 reported source files.
 
@@ -32,6 +32,12 @@ The workflow alone does **not** protect production. At the time this documentati
 4. Validate the gate with an authorized, controlled production-gate test or an isolated project. Do not create a real production deployment merely to test the setting without separate approval.
 
 If (and only if) an owner confirms Vercel Deployment Checks are unavailable for this project, the documented fallback is to configure the Vercel **Build Command** as `npm run test:ci && npm run build`, so a failing test gate prevents that build from succeeding. This command is not configured in the repository or verified in Vercel. Applying or validating it requires owner action and explicit build/deployment approval; it may run for previews as well as production depending on Vercel settings. Do not treat absence of console access as proof Deployment Checks are unavailable.
+
+## Supabase integration smoke test
+
+The separate [Supabase integration workflow](../.github/workflows/supabase-integration.yml) runs on pull requests and manual dispatch when enabled. It starts a fresh, unlinked Supabase CLI stack on the hosted runner, replays the base schema and all numbered migrations in order, and applies the avatar storage SQL as a local seed. It stops the stack without a backup and removes the temporary project on exit. It uses no hosted project or Next.js build and does not change the offline Vitest suite.
+
+The [Node smoke test](../tests/integration/competition-persistence.test.mjs) uses the loopback API and local publishable key to insert a synthetic setup competition and read it back in a separate request. It relies on the CLI's fresh-project default Data API grants as well as the checked-in table policies. It does not verify grants on hosted projects, exercise storage or the atomic RPCs, or cover Next.js or deployed behavior.
 
 ## Manual checks for behavior changes
 

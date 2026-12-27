@@ -1,0 +1,101 @@
+name: Supabase integration
+
+'on':
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --omit=dev --no-audit
+
+      - name: Install the pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: '3.8.0'
+
+      - name: Bootstrap a disposable Supabase stack and test persistence
+        shell: bash
+        run: |
+          project_dir="$(mktemp -d "$RUNNER_TEMP/sgp-supabase.XXXXXX")"
+          start_attempted=false
+
+          local_supabase() (
+            cd "$project_dir" || exit 1
+            env -i HOME="$project_dir" PATH="$PATH" CI=true SUPABASE_TELEMETRY_DISABLED=1 \
+              supabase --workdir "$project_dir" "$@"
+          )
+
+          cleanup() {
+            local result=$?
+            if [[ "$start_attempted" == true ]] && ! local_supabase stop --no-backup >/dev/null 2>&1; then
+              echo '::error::Failed to stop the disposable Supabase stack.'
+              result=1
+            fi
+            rm -rf -- "$project_dir" || result=1
+            exit "$result"
+          }
+          trap cleanup EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+
+          if ! local_supabase init >/dev/null 2>&1; then
+            echo '::error::Failed to initialize the disposable Supabase project.'
+            exit 1
+          fi
+
+          staged="$project_dir/supabase/migrations"
+          mkdir -p "$staged"
+          cp -- supabase/schema.sql "$staged/00000000000001_ci_base.sql"
+
+          # Use fixed-width local versions in numeric source order, without touching repository history.
+          shopt -s nullglob
+          migrations=(supabase/migrations/[0-9]*_*.sql)
+          if (( ${#migrations[@]} == 0 )); then
+            echo '::error::No numbered Supabase migrations found.'
+            exit 1
+          fi
+          mapfile -d '' -t ordered < <(printf '%s\0' "${migrations[@]}" | LC_ALL=C sort -zV)
+          version=2
+          for migration in "${ordered[@]}"; do
+            printf -v staged_name '%014d_%s' "$version" "${migration##*/}"
+            cp -- "$migration" "$staged/$staged_name"
+            version=$((version + 1))
+          done
+
+          # The CLI initializes the Storage tables before replaying migrations and then runs the seed.
+          cp -- supabase/storage.sql "$project_dir/supabase/seed.sql"
+
+          start_attempted=true
+          if ! local_supabase start >/dev/null 2>&1; then
+            echo '::error::Local Supabase startup or SQL bootstrap failed.'
+            exit 1
+          fi
+
+          if ! connection="$(
+            local_supabase status -o json 2>/dev/null |
+              jq -ce '{url: .API_URL, key: .PUBLISHABLE_KEY}
+                | select((.url | type) == "string" and (.key | type) == "string")' 2>/dev/null
+          )"; then
+            echo '::error::Local Supabase status did not provide the public connection settings.'
+            exit 1
+          fi
+
+          env -i PATH="$PATH" SUPABASE_TEST_CONNECTION="$connection" \
+            node --test tests/integration/competition-persistence.test.mjs
