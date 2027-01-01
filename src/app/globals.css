@@ -42,6 +42,9 @@
 }
 
 @theme inline {
+  --font-sans: var(--font-blinker);
+  --font-mono: var(--font-blinker);
+
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   
@@ -91,5 +94,4 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
