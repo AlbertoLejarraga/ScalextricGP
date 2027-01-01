@@ -1,3 +1,40 @@
+.panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "current" "upcoming" "standings";
+    align-items: start;
+    gap: 1rem;
+}
+
+.current {
+    grid-area: current;
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+.upcoming {
+    grid-area: upcoming;
+    min-width: 0;
+}
+
+.standings {
+    grid-area: standings;
+    min-width: 0;
+}
+
+@media (min-width: 62rem) {
+    .panels {
+        grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr) minmax(17rem, 1.1fr);
+        grid-template-areas: "upcoming current standings";
+    }
+
+    .standings {
+        position: sticky;
+        top: 5rem;
+    }
+}
+
 .backdrop {
     position: fixed;
     inset: 0;

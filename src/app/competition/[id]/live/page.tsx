@@ -68,8 +68,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
     // Winner Data
     const winnerTeam = teamStandings.length > 0 ? teamStandings[0] : null;
 
-    // Check if current race is 6+ drivers (multi-driver mode)
-    const isWideLayout = (currentRace?.race_participants?.length || 0) >= 6;
+    const compactSidePanels = (currentRace?.race_participants?.length || 0) >= 6;
 
     return (
         <div className="relative isolate min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 p-2 text-neutral-100 lg:p-4">
@@ -103,32 +102,29 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         </div>
                     </div>
                 ) : (
-                    <div className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26%)] ${isWideLayout ? '' : 'xl:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)_minmax(18rem,1fr)]'}`}>
-                        <div className={`min-w-0 space-y-3 ${isWideLayout ? '' : 'xl:contents xl:space-y-0'}`}>
-                            <div className={`relative z-10 min-w-0 ${isWideLayout ? '' : 'xl:col-start-2 xl:row-start-1'}`}>
-                                {currentRace && (
-                                    <RaceInput
-                                        raceId={currentRace.id}
-                                        participants={currentRace.race_participants}
-                                        raceIndex={currentRace.order_index}
-                                        playerStats={playerStandings}
-                                        isWideMode={isWideLayout}
-                                    />
-                                )}
-                            </div>
-                            <div className={`min-w-0 ${isWideLayout ? '' : 'xl:col-start-1 xl:row-start-1'}`}>
-                                <UpNextPreview
-                                    competitionId={id}
-                                    races={nextRaces.slice(1)}
-                                    compact={isWideLayout}
-                                    roundAction={<AddRoundButton competitionId={id} />}
+                    <div className={styles.panels}>
+                        <div className={styles.current}>
+                            {currentRace && (
+                                <RaceInput
+                                    raceId={currentRace.id}
+                                    participants={currentRace.race_participants}
+                                    raceIndex={currentRace.order_index}
+                                    playerStats={playerStandings}
                                 />
-                            </div>
+                            )}
+                        </div>
+                        <div className={styles.upcoming}>
+                            <UpNextPreview
+                                competitionId={id}
+                                races={nextRaces.slice(1)}
+                                compact={compactSidePanels}
+                                roundAction={<AddRoundButton competitionId={id} />}
+                            />
                         </div>
 
-                        <div className={`min-w-0 ${isWideLayout ? '' : 'xl:sticky xl:top-20 xl:col-start-3 xl:row-start-1'}`}>
+                        <div className={styles.standings}>
                             <LiveStandings
-                                pilots={<PlayerLeaderboard embedded compact={isWideLayout} stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />}
+                                pilots={<PlayerLeaderboard embedded compact={compactSidePanels} stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />}
                                 teams={<Leaderboard embedded stats={teamStandings} competitionName={compName} competitionDate={compDate} />}
                             />
                         </div>
