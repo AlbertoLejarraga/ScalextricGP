@@ -68,6 +68,7 @@ export function PlayerLeaderboard({
                                         <div className="flex flex-col min-w-0">
                                             <div className="flex items-center gap-1.5 min-w-0">
                                                 <PilotCardDialog
+                                                    variant="leaderboard"
                                                     player={{ name: s.player_name, avatar_url: s.avatar_url, number: s.player_number || '?' }}
                                                     team={teamsById.get(s.team_id) ?? { name: 'SCALEXTRIC', color: '#ffffff' }}
                                                     stats={s}

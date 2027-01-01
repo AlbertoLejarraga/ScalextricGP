@@ -147,8 +147,11 @@ test('opens the correct pilot card from the row and different cells without expo
     const adaCard = within(screen.getByRole('dialog', { name: 'Ficha de Piloto Pro' }))
     const adaName = adaCard.getByRole('heading', { name: 'ADA' })
     expect(adaCard.getByText('Red Rockets')).toBeVisible()
-    expect(adaCard.getByText('#7')).toHaveStyle({ color: 'rgb(255, 0, 0)' })
+    expect(adaCard.getByText('Dorsal 7')).toBeInTheDocument()
+    const bib = adaCard.getByText('7', { exact: true })
+    expect(bib.closest('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(adaCard.getByRole('img', { name: 'Ada' })).toHaveAttribute('src', '/avatars/ada.png')
+    expect(bib.compareDocumentPosition(adaCard.getByRole('img', { name: 'Ada' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await user.click(adaName)
     expect(adaName).toBeVisible()
     await user.click(adaCard.getByRole('button', { name: 'Close' }))
@@ -158,7 +161,7 @@ test('opens the correct pilot card from the row and different cells without expo
     const beaCard = within(screen.getByRole('dialog', { name: 'Ficha de Piloto Pro' }))
     expect(beaCard.getByRole('heading', { name: 'BEA' })).toBeVisible()
     expect(beaCard.getByText('Blue Comets')).toBeVisible()
-    expect(beaCard.getByText('#12')).toHaveStyle({ color: 'rgb(0, 0, 255)' })
+    expect(beaCard.getByText('Dorsal 12')).toBeInTheDocument()
     await user.click(beaCard.getByRole('button', { name: 'Close' }))
 
     await user.click(within(ada).getByRole('cell', { name: '3' }))
@@ -183,7 +186,7 @@ test('uses the pilot name as a native keyboard trigger and restores focus on clo
     expect(screen.getByRole('heading', { name: 'ADA' })).toBeVisible()
 })
 
-test('exports the open card only when the PNG button is clicked', async () => {
+test('exports the leaderboard portrait and stats, without race controls, only when PNG is clicked', async () => {
     const user = userEvent.setup()
     const png = 'data:image/png;base64,AA=='
     vi.mocked(toPng).mockResolvedValue(png)
@@ -192,13 +195,23 @@ test('exports the open card only when the PNG button is clicked', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Bea' }))
     const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Descargar PNG', 'Close'])
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument()
     expect(toPng).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Descargar PNG' }))
 
     expect(toPng).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), { cacheBust: true, pixelRatio: 2 })
     const [[card]] = vi.mocked(toPng).mock.calls
-    expect(within(card).getByRole('heading', { name: 'BEA' })).toBeVisible()
+    const portrait = within(card)
+    expect(portrait.getByRole('heading', { name: 'BEA' })).toBeVisible()
+    expect(portrait.getByText('Blue Comets')).toBeVisible()
+    expect(card.querySelector('svg.lucide-car-front')).toHaveAttribute('aria-hidden', 'true')
+    expect(card.querySelector('svg.lucide-user-round')).toHaveAttribute('aria-hidden', 'true')
+    for (const [label, value] of [['Wins', '2'], ['Points', '10'], ['Avg', '3.3'], ['Races', '3']]) {
+        expect(portrait.getByText(label).previousElementSibling).toHaveTextContent(value)
+    }
+    expect(portrait.queryByRole('button')).not.toBeInTheDocument()
     expect(download).toHaveBeenCalledTimes(1)
     const [link] = download.mock.contexts
     expect(link).toHaveAttribute('download', 'ficha-piloto-bea.png')
@@ -212,14 +225,18 @@ test('uses neutral card branding when the driver team cannot be found', async ()
     await user.click(screen.getByRole('button', { name: 'Ada' }))
     const card = within(screen.getByRole('dialog'))
     expect(card.getByText('SCALEXTRIC', { exact: true })).toBeVisible()
-    expect(card.getByText('#7')).toHaveStyle({ color: 'rgb(255, 255, 255)' })
+    expect(card.getByText('Dorsal 7')).toBeInTheDocument()
 })
 
-test('keeps the default PRO trigger for callers without a custom trigger', async () => {
+test('keeps the default PRO trigger and original card for callers without a variant', async () => {
     const user = userEvent.setup()
     render(<PilotCardDialog player={{ name: 'Ada', number: '7', avatar_url: '/avatars/ada.png' }}
         team={pilotTeams[1]} stats={pilots[0]} />)
 
     await user.click(screen.getByRole('button', { name: 'PRO' }))
-    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'ADA' })).toBeVisible()
+    const card = within(screen.getByRole('dialog'))
+    expect(card.getByRole('heading', { name: 'ADA' })).toBeVisible()
+    expect(card.getByText('Pro Pilot')).toBeVisible()
+    expect(card.getByText('#7')).toHaveStyle({ color: 'rgb(255, 0, 0)' })
+    expect(card.queryByText('Dorsal 7')).not.toBeInTheDocument()
 })
