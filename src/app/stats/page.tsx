@@ -20,7 +20,7 @@ export default async function StatsIndexPage() {
             <GlobalNav />
             <div className="max-w-5xl mx-auto space-y-8">
                 <div className="text-center space-y-2">
-                    <h1 className="text-4xl font-bold bg-gradient-to-br from-white to-neutral-500 bg-clip-text text-transparent">
+                    <h1 className="text-4xl sm:text-5xl font-semibold bg-gradient-to-br from-white to-neutral-500 bg-clip-text text-transparent drop-shadow-[0_1px_2px_#0008]">
                         Pilotos Registrados
                     </h1>
                     <p className="text-neutral-400">Salón de la Fama - Histórico Global</p>

@@ -56,7 +56,7 @@ export function UpNextPreview({
         <div className={compact ? "space-y-2" : "space-y-4"}>
 
             {/* Next One - Featured */}
-            <h3 className={`${compact ? "text-sm" : "text-xl"} font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 uppercase tracking-wider`}>
+            <h3 className={`${compact ? "text-base leading-5" : "text-2xl"} font-semibold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 drop-shadow-[0_1px_2px_#0008] uppercase tracking-wide`}>
                 Próximas Carreras
             </h3>
 
@@ -64,12 +64,12 @@ export function UpNextPreview({
                 nextOne && (
                     <Card className="border-l-4 border-l-blue-500 shadow-xl bg-neutral-900 border-neutral-800 overflow-hidden">
                         <CardHeader className={`${compact ? "py-1.5 px-3" : "py-2.5 pb-2"} bg-blue-500/5`}>
-                            <CardTitle className="text-[10px] tracking-[0.2em] font-black flex justify-between items-center text-blue-400 uppercase">
+                            <CardTitle className="text-xs leading-none tracking-wide flex justify-between items-center text-blue-400 uppercase">
                                 <div className="flex items-center gap-2">
                                     <Clock className="w-3 h-3" />
                                     A Continuación • Carrera #{nextOne.order_index}
                                 </div>
-                                <div className="text-neutral-500 font-mono text-[11px] bg-white/5 px-2 py-0.5 rounded">
+                                <div className="text-neutral-500 font-mono text-[11px] font-black tracking-[0.2em] bg-white/5 px-2 py-0.5 rounded">
                                     EST. {getEstimatedTime(0)}
                                 </div>
                             </CardTitle>
@@ -117,7 +117,7 @@ export function UpNextPreview({
             {
                 later.length > 0 && (
                     <div className="space-y-1.5">
-                        <h4 className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-neutral-400 uppercase tracking-wide flex items-center gap-1.5">
                             Partidas En Cola ({later.length})
                         </h4>
                         {moveError && <p role="alert" className="text-xs text-red-400">{moveError}</p>}

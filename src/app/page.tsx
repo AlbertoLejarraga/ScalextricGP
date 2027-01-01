@@ -24,7 +24,7 @@ export default async function Home() {
         {/* Main Create Card */}
         <Card className="bg-neutral-900 border-neutral-800 text-neutral-100">
           <CardHeader>
-            <CardTitle className="text-4xl font-black italic tracking-tighter text-white mb-2 uppercase">Scalextric GP</CardTitle>
+            <CardTitle className="text-4xl sm:text-5xl font-bold italic text-white text-shadow-[0_1px_2px_#0008] mb-2 uppercase">Scalextric GP</CardTitle>
             <CardDescription className="text-neutral-400 font-medium">
               Gestor de Torneos Profesional
             </CardDescription>
@@ -37,7 +37,7 @@ export default async function Home() {
         {/* History Section */}
         {competitions.length > 0 && (
           <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-neutral-400 px-1">Historial de Competiciones</h3>
+            <h3 className="text-xl font-semibold text-neutral-400 px-1">Historial de Competiciones</h3>
             <div className="grid gap-3">
               {competitions.map(comp => (
                 <Link key={comp.id} href={comp.status === 'setup' ? `/competition/${comp.id}/setup` : `/competition/${comp.id}/live`}>

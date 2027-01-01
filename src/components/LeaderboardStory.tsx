@@ -53,9 +53,9 @@ export function LeaderboardStory({ stats, type, competitionName, competitionDate
                 <div className="z-10 text-center mt-12 mb-10 w-full">
                     <div className="flex items-center justify-center gap-2 mb-2">
                         <Trophy className="w-6 h-6 text-yellow-500" />
-                        <span className="text-xs font-black tracking-[0.5em] text-blue-400 uppercase">Scalextric GP</span>
+                        <span className="text-xs font-semibold tracking-[0.3em] text-blue-400 uppercase">Scalextric GP</span>
                     </div>
-                    <h2 className="text-4xl font-black text-white italic tracking-tighter leading-none px-4">
+                    <h2 className="text-[2.375rem] font-bold text-white italic leading-none text-shadow-[0_1px_2px_#0008] px-4">
                         TOP 3 {type === 'teams' ? 'ESCUDERÍAS' : 'PILOTOS'}
                     </h2>
                     <div className="mt-4 h-1 w-24 bg-gradient-to-r from-blue-600 to-purple-600 mx-auto rounded-full"></div>

@@ -34,7 +34,7 @@ export function CurrentPilotStats({ participants, allPlayerStats }: CurrentPilot
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-2">
+                <CardTitle className="text-base text-neutral-400 uppercase tracking-wide flex items-center gap-2">
                     <Star className="w-4 h-4 text-yellow-500" /> Stats Pilotos en Pista
                 </CardTitle>
             </CardHeader>

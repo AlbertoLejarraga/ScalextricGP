@@ -23,7 +23,7 @@ export function PlayerLeaderboard({
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader className={compact ? "py-2.5 px-4" : ""}>
-                <CardTitle className={`text-white ${compact ? "text-base font-bold" : ""}`}>Pilotos</CardTitle>
+                <CardTitle className={`text-white ${compact ? "leading-4" : ""}`}>Pilotos</CardTitle>
             </CardHeader>
             <CardContent className={compact ? "p-3 pt-0" : ""}>
                 <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />

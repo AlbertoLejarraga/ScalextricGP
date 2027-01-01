@@ -103,7 +103,7 @@ export function RaceInput({
             <CardHeader className={`border-b border-neutral-800/80 ${isWide ? 'py-2.5 px-4' : 'pb-4'}`}>
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle className={`${isWide ? 'text-xl' : 'text-2xl'} text-white font-black tracking-tighter`}>
+                        <CardTitle className={`text-2xl text-white font-bold leading-none text-shadow-[0_1px_2px_#0008] ${isWide ? '' : 'sm:text-3xl'}`}>
                             Carrera #{raceIndex}
                         </CardTitle>
                         <CardDescription className="text-neutral-400 text-xs">

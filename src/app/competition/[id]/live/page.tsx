@@ -78,7 +78,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                 {/* Header Actions */}
                 <div className="flex justify-between items-center mb-1">
                     <div className="flex items-center gap-2">
-                        <h1 className="text-lg font-bold tracking-tight text-white/50">
+                        <h1 className="text-lg sm:text-xl font-semibold text-white/75">
                             GP LIVE
                         </h1>
                         <QRToggle />
@@ -93,7 +93,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                     <div className="p-12 text-center space-y-6 bg-yellow-500/10 rounded-3xl border border-yellow-500/20 backdrop-blur-sm animate-in fade-in zoom-in duration-500 mt-10">
                         <Trophy className="w-32 h-32 text-yellow-500 mx-auto" />
                         <div>
-                            <h2 className="text-5xl font-black text-yellow-500 mb-4">¡FINALIZADO!</h2>
+                            <h2 className="text-3xl min-[400px]:text-4xl sm:text-6xl font-bold text-yellow-500 text-shadow-[0_1px_2px_#0008] mb-4">¡FINALIZADO!</h2>
                             <p className="text-2xl text-neutral-300">Una carrera histórica.</p>
                         </div>
                     </div>
@@ -116,7 +116,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                             {/* A la izquierda: Clasificación de Escuderías (3/12) */}
                             <div className="lg:col-span-3 space-y-1.5">
-                                <h2 className="text-xs font-bold flex items-center gap-1.5 text-blue-400 uppercase tracking-wider">
+                                <h2 className="text-sm leading-4 font-semibold flex items-center gap-1.5 text-blue-400 uppercase tracking-wide">
                                     <Trophy className="w-3.5 h-3.5" /> Escuderías
                                 </h2>
                                 <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
@@ -136,7 +136,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
                             {/* A la derecha: Clasificación de Pilotos con scroll interno (3/12) */}
                             <div className="lg:col-span-3 space-y-1.5">
-                                <h2 className="text-xs font-bold flex items-center gap-1.5 text-purple-400 uppercase tracking-wider">
+                                <h2 className="text-sm leading-4 font-semibold flex items-center gap-1.5 text-purple-400 uppercase tracking-wide">
                                     <Users className="w-3.5 h-3.5" /> Pilotos
                                 </h2>
                                 <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} compact={true} />
@@ -149,7 +149,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         {/* LEFT COLUMN: TEAM STANDINGS + UP NEXT (3/12) */}
                         <div className="xl:col-span-3 order-2 xl:order-1 space-y-6">
                             <div className="space-y-2">
-                                <h2 className="text-sm font-bold flex items-center gap-2 text-blue-400 uppercase tracking-wider">
+                                <h2 className="text-base leading-5 font-semibold flex items-center gap-2 text-blue-400 uppercase tracking-wide">
                                     <Trophy className="w-4 h-4" /> Escuderías
                                 </h2>
                                 <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
@@ -189,7 +189,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         {/* RIGHT COLUMN: PLAYER STANDINGS (3/12) */}
                         <div className="xl:col-span-3 order-3">
                             <div className="sticky top-20 space-y-2">
-                                <h2 className="text-sm font-bold flex items-center gap-2 text-purple-400 uppercase tracking-wider">
+                                <h2 className="text-base leading-5 font-semibold flex items-center gap-2 text-purple-400 uppercase tracking-wide">
                                     <Users className="w-4 h-4" /> Pilotos
                                 </h2>
                                 <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />

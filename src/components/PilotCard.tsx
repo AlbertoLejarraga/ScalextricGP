@@ -93,7 +93,7 @@ export function PilotCard({ player, team, stats }: PilotCardProps) {
 
                 {/* Name */}
                 <div className="mt-6 text-center z-10">
-                    <h3 className="text-3xl font-black text-white italic tracking-tighter leading-none mb-1">
+                    <h3 className="text-[2rem] font-bold text-white italic leading-none wrap-anywhere text-shadow-[0_1px_2px_#0008] mb-1">
                         {player.name.toUpperCase()}
                     </h3>
                     <div className="flex items-center justify-center gap-2">
@@ -129,7 +129,7 @@ export function PilotCard({ player, team, stats }: PilotCardProps) {
 
                 {/* Footer Logo */}
                 <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-1 opacity-20">
-                    <span className="text-[8px] font-black tracking-[0.4em] text-white">SCALEXTRIC GP</span>
+                    <span className="text-[8px] font-semibold tracking-[0.4em] text-white">SCALEXTRIC GP</span>
                 </div>
             </div>
 

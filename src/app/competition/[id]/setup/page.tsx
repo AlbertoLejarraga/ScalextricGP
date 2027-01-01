@@ -144,7 +144,7 @@ export default function SetupPage() {
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-3xl font-black tracking-tight">Configuración de Competición</h1>
+                        <h1 className="text-3xl sm:text-4xl font-bold text-shadow-[0_1px_2px_#0008]">Configuración de Competición</h1>
                         <p className="text-neutral-400 text-sm mt-1">Configura las escuderías, pilotos y dinámica antes de comenzar</p>
                     </div>
                     <Button
@@ -174,7 +174,7 @@ export default function SetupPage() {
                     <CardHeader className="pb-3 border-b border-neutral-800/60">
                         <div className="flex items-center gap-2 text-blue-400">
                             <Settings2 className="w-5 h-5" />
-                            <CardTitle className="text-base font-bold text-white uppercase tracking-wider">
+                            <CardTitle className="text-lg text-white uppercase tracking-wide">
                                 Formato y Dinámica de Carrera
                             </CardTitle>
                         </div>
@@ -311,7 +311,7 @@ export default function SetupPage() {
                                         onChange={e => handleUpdateColor(team.id, e.target.value)}
                                         className="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer"
                                     />
-                                    <CardTitle className="text-lg font-medium text-white">{team.name}</CardTitle>
+                                    <CardTitle className="text-xl text-white wrap-anywhere">{team.name}</CardTitle>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="text-neutral-400 text-xs font-mono bg-neutral-800 px-2 py-0.5 rounded">
@@ -357,7 +357,7 @@ export default function SetupPage() {
                                     )}
                                 </div>
                                 <div className="pt-2 border-t border-neutral-800">
-                                    <h4 className="text-xs text-neutral-500 mb-2 uppercase tracking-wider font-bold">Añadir Piloto</h4>
+                                    <h4 className="text-sm text-neutral-500 mb-2 uppercase tracking-wide font-semibold">Añadir Piloto</h4>
                                     <AddPlayerForm
                                         onAdd={(n, num, img) => handleAddPlayer(team.id, n, num, img)}
                                         existingPlayers={existingPlayers}

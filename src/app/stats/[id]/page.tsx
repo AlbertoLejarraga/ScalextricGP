@@ -99,7 +99,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-4">
-                            <h1 className="text-4xl font-bold">{player.name}</h1>
+                            <h1 className="text-4xl sm:text-5xl font-semibold wrap-anywhere text-shadow-[0_1px_2px_#0008]">{player.name}</h1>
                             <PilotCardDialog
                                 // @ts-ignore
                                 player={player}
@@ -149,7 +149,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
 
                 {/* History List */}
                 <div className="space-y-4">
-                    <h3 className="text-xl font-bold text-white">Historial de Carreras</h3>
+                    <h3 className="text-2xl font-semibold text-white">Historial de Carreras</h3>
                     <div className="space-y-3">
                         {results.map((r) => {
                             const rivals = rivalsMap[r.race_id] || [];

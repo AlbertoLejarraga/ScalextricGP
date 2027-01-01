@@ -50,13 +50,13 @@ function WinnerDialog({ winnerName, teamColor }: WinnerDetails) {
                     <div className="mx-auto bg-yellow-500/20 p-4 rounded-full mb-4 w-fit">
                         <Trophy className="w-12 h-12 text-yellow-500" />
                     </div>
-                    <DialogTitle className="text-3xl font-bold bg-gradient-to-r from-yellow-200 via-yellow-500 to-yellow-200 bg-clip-text text-transparent text-center">
+                    <DialogTitle className="text-3xl sm:text-4xl bg-gradient-to-r from-yellow-200 via-yellow-500 to-yellow-200 bg-clip-text text-transparent drop-shadow-[0_1px_2px_#0008] text-center">
                         ¡Competición Finalizada!
                     </DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4 w-full">
                     <DialogDescription className="text-neutral-400">Y el ganador es...</DialogDescription>
-                    <div className="text-5xl font-black tracking-tighter" style={{ color: teamColor, textShadow: `0 0 20px ${teamColor}40` }}>
+                    <div className="text-4xl sm:text-6xl font-bold wrap-anywhere" style={{ color: teamColor, textShadow: `0 1px 2px #0008, 0 0 12px ${teamColor}40` }}>
                         {winnerName}
                     </div>
                     <p className="text-sm text-neutral-500">Una carrera legendaria.</p>
