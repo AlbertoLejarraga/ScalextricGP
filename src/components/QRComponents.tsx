@@ -26,14 +26,14 @@ export function QRToggle() {
                         setRaceDuration(currentTarget.valueAsNumber)
                     }}
                     onBlur={() => setDraftDuration(null)}
-                    className="w-12 h-7 bg-black/40 border border-neutral-700 rounded text-center text-xs font-bold text-white focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-12 h-7 bg-black/40 border border-neutral-700 rounded text-center text-xs font-bold text-neutral-100 focus:outline-none focus:border-blue-500 transition-colors"
                 />
             </div>
             <Button
                 variant="ghost"
                 size="sm"
                 onClick={toggleQR}
-                className="text-neutral-400 hover:text-white hover:bg-white/5 gap-2 h-8"
+                className="text-neutral-400 hover:text-neutral-100 hover:bg-white/5 gap-2 h-8"
             >
                 <QrCode className="w-4 h-4" />
                 <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wider">

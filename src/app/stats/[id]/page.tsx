@@ -17,7 +17,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
         .eq('id', id)
         .single();
 
-    if (!player) return <div className="p-8 text-white">Piloto no encontrado</div>
+    if (!player) return <div className="p-8 text-neutral-400">Piloto no encontrado</div>
 
     // 1. Get all local player IDs for this global player
     const { data: localPlayers } = await supabase
@@ -85,7 +85,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
     const winRate = totalRaces > 0 ? ((wins / totalRaces) * 100).toFixed(1) : '0';
 
     return (
-        <div className="min-h-screen bg-neutral-950 text-white p-6 pb-20">
+        <div className="min-h-screen bg-neutral-950 text-neutral-100 p-6 pb-20">
             <div className="max-w-3xl mx-auto space-y-8">
                 {/* Header */}
                 <div className="flex items-center gap-6">
@@ -115,7 +115,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                                 } as any}
                             />
                         </div>
-                        <p className="text-neutral-400">Estadísticas Históricas</p>
+                        <p className="text-neutral-200">Estadísticas Históricas</p>
                     </div>
                 </div>
 
@@ -123,7 +123,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <Card className="bg-neutral-900 border-neutral-800">
                         <CardHeader className="pb-2"><CardTitle className="text-neutral-400 text-sm">Carreras</CardTitle></CardHeader>
-                        <CardContent><div className="text-3xl font-bold text-white">{totalRaces}</div></CardContent>
+                        <CardContent><div className="text-3xl font-bold text-neutral-100">{totalRaces}</div></CardContent>
                     </Card>
                     <Card className="bg-neutral-900 border-neutral-800">
                         <CardHeader className="pb-2"><CardTitle className="text-neutral-400 text-sm">Victorias</CardTitle></CardHeader>
@@ -149,7 +149,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
 
                 {/* History List */}
                 <div className="space-y-4">
-                    <h3 className="text-2xl font-semibold text-white">Historial de Carreras</h3>
+                    <h3 className="text-2xl font-semibold text-neutral-100">Historial de Carreras</h3>
                     <div className="space-y-3">
                         {results.map((r) => {
                             const rivals = rivalsMap[r.race_id] || [];
@@ -157,8 +157,8 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                                 <Card key={r.id} className="bg-neutral-900/50 border-neutral-800">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                                         <div className="space-y-1">
-                                            <div className="text-white font-medium text-lg">{r.race?.competition?.name || 'Competición Desconocida'}</div>
-                                            <div className="text-sm text-neutral-500 flex items-center gap-2">
+                                            <div className="text-neutral-100 font-medium text-lg">{r.race?.competition?.name || 'Competición Desconocida'}</div>
+                                            <div className="text-sm text-neutral-400 flex items-center gap-2">
                                                 <span className="flex items-center gap-1">
                                                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: r.team?.color }}></div>
                                                     {r.team?.name}
@@ -170,7 +170,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                                             {/* Rivals Section */}
                                             {rivals.length > 0 && (
                                                 <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-white/5">
-                                                    <span className="text-xs text-neutral-500 uppercase tracking-wide flex items-center gap-1">
+                                                    <span className="text-xs text-neutral-400 uppercase tracking-wide flex items-center gap-1">
                                                         <Users className="w-3 h-3" /> VS:
                                                     </span>
                                                     {rivals.map((rival: any, idx) => (
@@ -185,7 +185,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                                         <div className={`flex-shrink-0 w-16 h-16 flex items-center justify-center rounded-xl font-black text-2xl border-2 ${r.result_rank === 1 ? 'bg-yellow-900/20 text-yellow-500 border-yellow-500/50' :
                                             r.result_rank === 2 ? 'bg-gray-800/50 text-gray-300 border-gray-600/50' :
                                                 r.result_rank === 3 ? 'bg-orange-900/20 text-orange-400 border-orange-500/50' :
-                                                    'bg-neutral-800 text-neutral-500 border-neutral-700'
+                                                    'bg-neutral-800 text-neutral-200 border-neutral-700'
                                             }`}>
                                             {r.result_rank}º
                                         </div>
@@ -193,7 +193,7 @@ export default async function PlayerStatsPage(props: { params: Promise<{ id: str
                                 </Card>
                             )
                         })}
-                        {results.length === 0 && <div className="text-neutral-500 text-center py-4">Sin carreras registradas</div>}
+                        {results.length === 0 && <div className="text-neutral-400 text-center py-4">Sin carreras registradas</div>}
                     </div>
                 </div>
             </div>

@@ -45,7 +45,7 @@ function WinnerDialog({ winnerName, teamColor }: WinnerDetails) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="bg-neutral-900 border-yellow-500/50 text-white sm:max-w-md text-center flex flex-col items-center">
+            <DialogContent className="bg-neutral-900 border-yellow-500/50 text-neutral-100 sm:max-w-md text-center flex flex-col items-center">
                 <DialogHeader>
                     <div className="mx-auto bg-yellow-500/20 p-4 rounded-full mb-4 w-fit">
                         <Trophy className="w-12 h-12 text-yellow-500" />
@@ -59,7 +59,7 @@ function WinnerDialog({ winnerName, teamColor }: WinnerDetails) {
                     <div className="text-4xl sm:text-6xl font-bold wrap-anywhere" style={{ color: teamColor, textShadow: `0 1px 2px #0008, 0 0 12px ${teamColor}40` }}>
                         {winnerName}
                     </div>
-                    <p className="text-sm text-neutral-500">Una carrera legendaria.</p>
+                    <p className="text-sm text-neutral-200">Una carrera legendaria.</p>
                 </div>
             </DialogContent>
         </Dialog>

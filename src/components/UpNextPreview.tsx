@@ -69,7 +69,7 @@ export function UpNextPreview({
                                     <Clock className="w-3 h-3" />
                                     A Continuación • Carrera #{nextOne.order_index}
                                 </div>
-                                <div className="text-neutral-500 font-mono text-[11px] font-black tracking-[0.2em] bg-white/5 px-2 py-0.5 rounded">
+                                <div className="text-neutral-400 font-mono text-[11px] font-black tracking-[0.2em] bg-white/5 px-2 py-0.5 rounded">
                                     EST. {getEstimatedTime(0)}
                                 </div>
                             </CardTitle>
@@ -88,7 +88,7 @@ export function UpNextPreview({
                                                     />
                                                 </div>
                                             ) : (
-                                                <div className={`${compact ? "w-10 h-10 text-sm" : "w-16 h-16 text-xl"} rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center font-black text-neutral-400`}>
+                                                <div className={`${compact ? "w-10 h-10 text-sm" : "w-16 h-16 text-xl"} rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center font-black text-neutral-100`}>
                                                     {p.player.number}
                                                 </div>
                                             )}
@@ -98,7 +98,7 @@ export function UpNextPreview({
                                             ></div>
                                         </div>
                                         <div className="text-center w-full min-w-0">
-                                            <div className={`${compact ? "text-[10px]" : "text-[12px]"} font-black text-white truncate uppercase tracking-tight`}>
+                                            <div className={`${compact ? "text-[10px]" : "text-[12px]"} font-black text-neutral-100 truncate uppercase tracking-tight`}>
                                                 {p.player.name}
                                             </div>
                                             <div className="text-[9px] text-neutral-400 font-bold truncate uppercase tracking-wider">
@@ -117,24 +117,24 @@ export function UpNextPreview({
             {
                 later.length > 0 && (
                     <div className="space-y-1.5">
-                        <h4 className="text-xs font-semibold text-neutral-400 uppercase tracking-wide flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-neutral-100 uppercase tracking-wide flex items-center gap-1.5">
                             Partidas En Cola ({later.length})
                         </h4>
                         {moveError && <p role="alert" className="text-xs text-red-400">{moveError}</p>}
                         <div className={`${compact ? "max-h-[140px]" : "max-h-[400px]"} overflow-y-auto pr-1 space-y-1.5 custom-scrollbar`}>
                             {later.map((race, idx) => (
                                 <div key={race.id} className="bg-neutral-900/60 p-2 rounded border border-white/5 flex items-center gap-3 text-xs group transition-opacity relative hover:bg-neutral-800/40">
-                                    <span className="text-neutral-500 font-mono text-[11px] font-bold w-5">#{race.order_index}</span>
+                                    <span className="text-neutral-400 font-mono text-[11px] font-bold w-5">#{race.order_index}</span>
                                     <div className="flex flex-wrap gap-1.5 items-center flex-1 min-w-0">
                                         {race.race_participants.map((p, i) => (
                                             <div key={p.id} className="flex items-center gap-1">
                                                 <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: p.team.color }}></div>
-                                                <span className="text-neutral-300 truncate max-w-[70px] text-[11px]">{p.player.name.toUpperCase()}</span>
+                                                <span className="text-neutral-100 truncate max-w-[70px] text-[11px]">{p.player.name.toUpperCase()}</span>
                                                 {i < race.race_participants.length - 1 && <span className="text-neutral-600 text-[10px]">•</span>}
                                             </div>
                                         ))}
                                     </div>
-                                    <div className="text-[11px] font-mono font-bold text-neutral-500 group-hover:text-blue-400 transition-colors mr-1 shrink-0">
+                                    <div className="text-[11px] font-mono font-bold text-neutral-400 group-hover:text-blue-400 transition-colors mr-1 shrink-0">
                                         {getEstimatedTime(idx + 1)}
                                     </div>
                                     <div className="flex flex-col opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity disabled:pointer-events-none shrink-0">

@@ -63,7 +63,7 @@ export function GlobalNav() {
                             {time || '--:--:--'}
                         </span>
                     </div>
-                    <div className="text-[10px] font-bold text-neutral-600 tracking-[0.3em] mt-0.5 uppercase">Race Control Time</div>
+                    <div className="text-[10px] font-bold text-neutral-400 tracking-[0.3em] mt-0.5 uppercase">Race Control Time</div>
                 </div>
 
                 {/* Right: Nav Links */}
@@ -104,7 +104,7 @@ function CompetitionNameDisplay({ id }: { id: string }) {
 
     if (!name) return null
     return (
-        <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+        <span className="text-[10px] uppercase font-bold text-neutral-100 tracking-wider">
             {name}
         </span>
     )
@@ -116,7 +116,7 @@ function NavLink({ href, active, icon, label }: { href: string, active: boolean,
             href={href}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${active
                 ? 'bg-white/10 text-white'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                : 'text-neutral-400 hover:text-neutral-100 hover:bg-white/5'
                 }`}
         >
             {icon}

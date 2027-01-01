@@ -138,14 +138,14 @@ export default function SetupPage() {
     const canStart = teams.length >= 2 && isBalanced && playersPerTeam >= driversPerTeam
 
     return (
-        <div className="min-h-screen bg-neutral-950 text-white p-6">
+        <div className="min-h-screen bg-neutral-950 text-neutral-100 p-6">
             <div className="max-w-4xl mx-auto space-y-6">
                 
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                         <h1 className="text-3xl sm:text-4xl font-bold text-shadow-[0_1px_2px_#0008]">Configuración de Competición</h1>
-                        <p className="text-neutral-400 text-sm mt-1">Configura las escuderías, pilotos y dinámica antes de comenzar</p>
+                        <p className="text-neutral-200 text-sm mt-1">Configura las escuderías, pilotos y dinámica antes de comenzar</p>
                     </div>
                     <Button
                         onClick={handleStart}
@@ -174,7 +174,7 @@ export default function SetupPage() {
                     <CardHeader className="pb-3 border-b border-neutral-800/60">
                         <div className="flex items-center gap-2 text-blue-400">
                             <Settings2 className="w-5 h-5" />
-                            <CardTitle className="text-lg text-white uppercase tracking-wide">
+                            <CardTitle className="text-lg text-neutral-100 uppercase tracking-wide">
                                 Formato y Dinámica de Carrera
                             </CardTitle>
                         </div>
@@ -200,7 +200,7 @@ export default function SetupPage() {
                                         }`}
                                     >
                                         <div className="font-bold text-sm">1 Piloto / Equipo</div>
-                                        <div className="text-xs text-neutral-400 mt-1">Clásico: {teams.length} coches en pista</div>
+                                        <div className="text-xs text-neutral-200 mt-1">Clásico: {teams.length} coches en pista</div>
                                     </button>
                                     <button
                                         type="button"
@@ -215,7 +215,7 @@ export default function SetupPage() {
                                         }`}
                                     >
                                         <div className="font-bold text-sm">2 Pilotos / Equipo</div>
-                                        <div className="text-xs text-neutral-400 mt-1">8 coches en pista (con 4 equipos)</div>
+                                        <div className="text-xs text-neutral-200 mt-1">8 coches en pista (con 4 equipos)</div>
                                     </button>
                                 </div>
                             </div>
@@ -238,7 +238,7 @@ export default function SetupPage() {
                                             }`}
                                         >
                                             <div className="text-sm">{races} carreras</div>
-                                            <div className="text-[10px] text-neutral-500">
+                                            <div className="text-[10px] text-neutral-400">
                                                 {races === 9 ? '⭐ Recomendado' : `${races / 3} rondas`}
                                             </div>
                                         </button>
@@ -255,7 +255,7 @@ export default function SetupPage() {
                                 ) : (
                                     <AlertCircle className="w-4 h-4 text-amber-400" />
                                 )}
-                                <span className={canStart ? "text-neutral-300" : "text-amber-300"}>
+                                <span className={canStart ? "text-neutral-200" : "text-amber-300"}>
                                     {teams.length === 0 ? (
                                         'Añade al menos 2 escuderías para comenzar'
                                     ) : !isBalanced ? (
@@ -265,7 +265,7 @@ export default function SetupPage() {
                                     )}
                                 </span>
                             </div>
-                            <div className="text-neutral-500 font-mono">
+                            <div className="text-neutral-400 font-mono">
                                 {totalRaces} carreras iniciales + opción de rondas extras
                             </div>
                         </div>
@@ -277,7 +277,7 @@ export default function SetupPage() {
                     {/* Add Team Panel */}
                     <Card className="bg-neutral-900 border-neutral-800 h-fit">
                         <CardHeader>
-                            <CardTitle className="text-white">Añadir Escudería</CardTitle>
+                            <CardTitle className="text-neutral-100">Añadir Escudería</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="flex flex-col gap-3">
@@ -286,7 +286,7 @@ export default function SetupPage() {
                                         value={newTeamName}
                                         onChange={e => setNewTeamName(e.target.value)}
                                         placeholder="Nombre Escudería"
-                                        className="bg-neutral-800 border-neutral-700 text-white flex-1"
+                                        className="bg-neutral-800 border-neutral-700 text-neutral-100 flex-1"
                                     />
                                     <input
                                         type="color"
@@ -311,7 +311,7 @@ export default function SetupPage() {
                                         onChange={e => handleUpdateColor(team.id, e.target.value)}
                                         className="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer"
                                     />
-                                    <CardTitle className="text-xl text-white wrap-anywhere">{team.name}</CardTitle>
+                                    <CardTitle className="text-xl text-neutral-100 wrap-anywhere">{team.name}</CardTitle>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="text-neutral-400 text-xs font-mono bg-neutral-800 px-2 py-0.5 rounded">
@@ -336,10 +336,10 @@ export default function SetupPage() {
                                                 ) : (
                                                     <div className="w-6 h-6 rounded-full bg-neutral-700 flex items-center justify-center text-xs font-mono">{p.number}</div>
                                                 )}
-                                                <span>{p.name}</span>
+                                                <span className="text-neutral-100">{p.name}</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-neutral-500 text-xs font-mono">#{p.number}</span>
+                                                <span className="text-neutral-400 text-xs font-mono">#{p.number}</span>
                                                 <button
                                                     onClick={() => handleRemovePlayer(team.id, p.id)}
                                                     className="text-neutral-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity p-0.5"
@@ -351,13 +351,13 @@ export default function SetupPage() {
                                         </div>
                                     ))}
                                     {team.players.length === 0 && (
-                                        <div className="text-center py-3 text-neutral-500 text-xs italic">
+                                        <div className="text-center py-3 text-neutral-400 text-xs italic">
                                             Sin pilotos asignados
                                         </div>
                                     )}
                                 </div>
                                 <div className="pt-2 border-t border-neutral-800">
-                                    <h4 className="text-sm text-neutral-500 mb-2 uppercase tracking-wide font-semibold">Añadir Piloto</h4>
+                                    <h4 className="text-sm text-neutral-100 mb-2 uppercase tracking-wide font-semibold">Añadir Piloto</h4>
                                     <AddPlayerForm
                                         onAdd={(n, num, img) => handleAddPlayer(team.id, n, num, img)}
                                         existingPlayers={existingPlayers}

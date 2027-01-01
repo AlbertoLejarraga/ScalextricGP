@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import type { TeamStats } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -11,7 +12,7 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                     <Trophy aria-hidden="true" className="size-5 shrink-0" /> Escuderías
                 </h2>
                 <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-white">Clasificación</CardTitle>
+                    <CardTitle className="text-neutral-100">Clasificación</CardTitle>
                     <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
                 </div>
             </CardHeader>
@@ -29,7 +30,7 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                     <TableBody>
                         {stats.map((s, i) => (
                             <TableRow key={s.team_id} className="border-white/5 hover:bg-white/5 transition-colors">
-                                <TableCell className="text-center font-mono font-bold text-neutral-500 group-hover:text-white">
+                                <TableCell className="text-center font-mono font-bold text-neutral-200 group-hover:text-neutral-100">
                                     {i + 1}
                                 </TableCell>
                                 <TableCell>
@@ -38,13 +39,13 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                                         <span className="truncate max-w-[120px] sm:max-w-none">{s.team_name}</span>
                                     </div>
                                 </TableCell>
-                                <TableCell className="text-right font-black text-lg text-white">
+                                <TableCell className="text-right font-black text-lg text-neutral-100">
                                     {s.total_points}
                                 </TableCell>
-                                <TableCell className="hidden md:table-cell text-right text-neutral-400 font-mono">
+                                <TableCell className="hidden md:table-cell text-right text-neutral-200 font-mono">
                                     {s.wins}
                                 </TableCell>
-                                <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs">
+                                <TableCell className="hidden md:table-cell text-right text-neutral-200 font-mono text-xs">
                                     {s.average_points.toFixed(1)}
                                 </TableCell>
                             </TableRow>

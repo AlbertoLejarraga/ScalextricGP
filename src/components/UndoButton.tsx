@@ -26,7 +26,7 @@ export function UndoButton({ competitionId, disabled }: { competitionId: string,
         <Button
             variant="ghost"
             size="sm"
-            className="text-neutral-500 hover:text-red-400"
+            className="text-neutral-400 hover:text-red-400"
             disabled={disabled || loading}
             onClick={handleUndo}
         >

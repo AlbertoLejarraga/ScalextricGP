@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={`${blinker.variable} dark font-sans`}>
-      <body className="bg-neutral-950 text-white min-h-screen flex flex-col">
+      <body className="bg-neutral-950 min-h-screen flex flex-col">
         <GlobalNav />
         <main className="flex-1 pt-14">
           {children}

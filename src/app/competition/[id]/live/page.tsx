@@ -72,13 +72,13 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
     const isWideLayout = (currentRace?.race_participants?.length || 0) >= 6;
 
     return (
-        <div className="min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 text-white p-2 lg:p-4 relative">
+        <div className="min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100 p-2 lg:p-4 relative">
             <div className="w-full max-w-[1850px] mx-auto space-y-3">
 
                 {/* Header Actions */}
                 <div className="flex justify-between items-center mb-1">
                     <div className="flex items-center gap-2">
-                        <h1 className="text-lg sm:text-xl font-semibold text-white/75">
+                        <h1 className="text-lg sm:text-xl font-semibold text-neutral-100">
                             GP LIVE
                         </h1>
                         <QRToggle />
@@ -94,7 +94,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         <Trophy className="w-32 h-32 text-yellow-500 mx-auto" />
                         <div>
                             <h2 className="text-3xl min-[400px]:text-4xl sm:text-6xl font-bold text-yellow-500 text-shadow-[0_1px_2px_#0008] mb-4">¡FINALIZADO!</h2>
-                            <p className="text-2xl text-neutral-300">Una carrera histórica.</p>
+                            <p className="text-2xl text-neutral-200">Una carrera histórica.</p>
                         </div>
                     </div>
                 ) : isWideLayout ? (
@@ -124,7 +124,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                 {!isFinished && nextRaces.length > 1 ? (
                                     <UpNextPreview competitionId={id} races={nextRaces.slice(1) as any} compact={true} />
                                 ) : (
-                                    <div className="text-xs text-neutral-600 italic p-4 bg-neutral-900/40 rounded-xl border border-white/5 text-center">
+                                    <div className="text-xs text-neutral-400 italic p-4 bg-neutral-900/40 rounded-xl border border-white/5 text-center">
                                         No hay más carreras en cola
                                     </div>
                                 )}
@@ -148,7 +148,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                 {!isFinished && nextRaces.length > 1 ? (
                                     <UpNextPreview competitionId={id} races={nextRaces.slice(1) as any} />
                                 ) : (
-                                    <div className="text-xs text-neutral-600 italic pl-6 pt-4">No hay más carreras en cola</div>
+                                    <div className="text-xs text-neutral-400 italic pl-6 pt-4">No hay más carreras en cola</div>
                                 )}
                                 <AddRoundButton competitionId={id} />
                             </div>

@@ -34,7 +34,7 @@ export function CurrentPilotStats({ participants, allPlayerStats }: CurrentPilot
     return (
         <Card className="bg-neutral-900 border-neutral-800">
             <CardHeader className="pb-2">
-                <CardTitle className="text-base text-neutral-400 uppercase tracking-wide flex items-center gap-2">
+                <CardTitle className="text-base text-neutral-100 uppercase tracking-wide flex items-center gap-2">
                     <Star className="w-4 h-4 text-yellow-500" /> Stats Pilotos en Pista
                 </CardTitle>
             </CardHeader>
@@ -54,10 +54,10 @@ export function CurrentPilotStats({ participants, allPlayerStats }: CurrentPilot
                                     )}
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                    <span className="text-sm font-bold text-white truncate">{p.player.name}</span>
-                                    <div className="flex items-center gap-3 text-xs text-neutral-400">
+                                    <span className="text-sm font-bold text-neutral-100 truncate">{p.player.name}</span>
+                                    <div className="flex items-center gap-3 text-xs text-neutral-200">
                                         <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-yellow-500" /> {stats.wins || 0}</span>
-                                        <span className="font-mono">{stats.total_points} pts</span>
+                                        <span className="font-mono text-neutral-100">{stats.total_points} pts</span>
                                     </div>
                                 </div>
                             </div>

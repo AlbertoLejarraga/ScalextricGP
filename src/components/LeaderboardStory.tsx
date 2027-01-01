@@ -144,7 +144,7 @@ export function LeaderboardStoryDialog({ stats, type, competitionName, competiti
                     <Share2 className="size-5" aria-hidden="true" />
                 </button>
             </DialogTrigger>
-            <DialogContent className="bg-neutral-900 border-neutral-800 text-white sm:max-w-md flex flex-col items-center pt-10">
+            <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100 sm:max-w-md flex flex-col items-center pt-10">
                 <DialogHeader>
                     <DialogTitle className="hidden">Story del Leaderboard</DialogTitle>
                 </DialogHeader>

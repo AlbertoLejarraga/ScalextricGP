@@ -45,7 +45,7 @@ export function AvatarEditor({ playerId, currentAvatar }: { playerId: string, cu
                     <Pencil className="w-4 h-4 text-neutral-400" />
                 </Button>
             </DialogTrigger>
-            <DialogContent className="bg-neutral-900 border-neutral-800 text-white">
+            <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100">
                 <DialogHeader>
                     <DialogTitle>Editar Avatar</DialogTitle>
                     <DialogDescription className="text-neutral-400">
@@ -58,7 +58,7 @@ export function AvatarEditor({ playerId, currentAvatar }: { playerId: string, cu
                             <img src={currentAvatar} alt="Current" className="w-24 h-24 rounded-full object-cover border-4 border-neutral-800 opacity-50" />
                         ) : (
                             <div className="w-24 h-24 rounded-full bg-neutral-800 flex items-center justify-center border-4 border-neutral-700">
-                                <span className="text-xs text-neutral-500">Actual</span>
+                                <span className="text-xs text-neutral-400">Actual</span>
                             </div>
                         )}
                     </div>
@@ -68,12 +68,12 @@ export function AvatarEditor({ playerId, currentAvatar }: { playerId: string, cu
                         name="file"
                         type="file"
                         accept="image/*"
-                        className="bg-neutral-950 border-neutral-800 text-white file:text-white file:bg-neutral-800 file:border-0 file:rounded-md file:mr-4 file:px-2 file:py-1"
+                        className="bg-neutral-950 border-neutral-800 text-neutral-100 file:text-neutral-100 file:bg-neutral-800 file:border-0 file:rounded-md file:mr-4 file:px-2 file:py-1"
                         required
                     />
 
                     <div className="flex gap-2 justify-end">
-                        <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="border-neutral-700 text-neutral-300 hover:bg-neutral-800 hover:text-white">Cancel</Button>
+                        <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="border-neutral-700 text-neutral-200 hover:bg-neutral-800 hover:text-neutral-100">Cancel</Button>
                         <Button type="submit" disabled={isLoading} className="bg-blue-600 hover:bg-blue-700 text-white">
                             {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                             Subir y Guardar

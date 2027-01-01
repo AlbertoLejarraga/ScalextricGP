@@ -27,7 +27,7 @@ export function PlayerLeaderboard({
                     <Users aria-hidden="true" className="size-5 shrink-0" /> Pilotos
                 </h2>
                 <div className="flex items-center justify-between gap-2">
-                    <CardTitle className={`text-white ${compact ? "leading-4" : ""}`}>Clasificación</CardTitle>
+                    <CardTitle className={`text-neutral-100 ${compact ? "leading-4" : ""}`}>Clasificación</CardTitle>
                     <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />
                 </div>
             </CardHeader>
@@ -47,7 +47,7 @@ export function PlayerLeaderboard({
                         <TableBody>
                             {stats.map((s, i) => (
                                 <TableRow key={s.player_id} className="border-white/5 hover:bg-white/5 transition-colors group">
-                                    <TableCell className="text-center font-mono font-bold text-neutral-500 text-xs p-2 group-hover:text-white">
+                                    <TableCell className="text-center font-mono font-bold text-neutral-200 text-xs p-2 group-hover:text-neutral-100">
                                         {i + 1}
                                     </TableCell>
                                     <TableCell className="p-2">
@@ -57,7 +57,7 @@ export function PlayerLeaderboard({
                                             ) : null}
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-1.5 min-w-0">
-                                                    <span className="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-none uppercase tracking-tight">{s.player_name}</span>
+                                                    <span className="text-sm font-bold text-neutral-100 truncate max-w-[140px] sm:max-w-none uppercase tracking-tight">{s.player_name}</span>
                                                     {(s.current_streak ?? 0) >= 3 && (
                                                         <div className="flex items-center gap-0.5" title={`${s.current_streak} victorias seguidas`}>
                                                             <span className="text-orange-500 animate-pulse text-[10px]">🔥</span>
@@ -68,7 +68,7 @@ export function PlayerLeaderboard({
                                             </div>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-black text-white text-lg p-2">
+                                    <TableCell className="text-center font-black text-neutral-100 text-lg p-2">
                                         {s.total_points}
                                     </TableCell>
                                     <TableCell className="text-center p-2">
@@ -78,10 +78,10 @@ export function PlayerLeaderboard({
                                             stats={s}
                                         />
                                     </TableCell>
-                                    <TableCell className="text-center font-mono text-xs text-neutral-400 p-2">
+                                    <TableCell className="text-center font-mono text-xs text-neutral-200 p-2">
                                         {s.wins ?? 0}
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell text-right text-neutral-500 font-mono text-xs p-2">
+                                    <TableCell className="hidden md:table-cell text-right text-neutral-200 font-mono text-xs p-2">
                                         {(s.total_points / (s.races_played || 1)).toFixed(1)}
                                     </TableCell>
                                 </TableRow>

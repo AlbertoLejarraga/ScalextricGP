@@ -29,7 +29,7 @@ export function ReorganizeButton({ competitionId, disabled }: { competitionId: s
         <button
             onClick={handleReorganize}
             disabled={loading || disabled}
-            className="flex items-center gap-2 px-3 py-1.5 bg-neutral-800/80 hover:bg-neutral-700/80 text-neutral-300 hover:text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-white/5"
+            className="flex items-center gap-2 px-3 py-1.5 bg-neutral-800/80 hover:bg-neutral-700/80 text-neutral-200 hover:text-neutral-100 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-white/5"
             title="Reorganizar Carreras"
         >
             <Shuffle className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />

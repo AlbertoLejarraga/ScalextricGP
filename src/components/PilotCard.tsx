@@ -158,7 +158,7 @@ export function PilotCardDialog({ player, team, stats }: PilotCardProps) {
                     PRO
                 </Button>
             </DialogTrigger>
-            <DialogContent className="bg-neutral-900 border-neutral-800 text-white sm:max-w-md flex flex-col items-center pt-10">
+            <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100 sm:max-w-md flex flex-col items-center pt-10">
                 <DialogHeader>
                     <DialogTitle className="hidden">Ficha de Piloto Pro</DialogTitle>
                 </DialogHeader>

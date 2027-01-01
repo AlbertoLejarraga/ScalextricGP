@@ -103,7 +103,7 @@ export function RaceInput({
             <CardHeader className={`border-b border-neutral-800/80 ${isWide ? 'py-2.5 px-4' : 'pb-4'}`}>
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle className={`text-2xl text-white font-bold leading-none text-shadow-[0_1px_2px_#0008] ${isWide ? '' : 'sm:text-3xl'}`}>
+                        <CardTitle className={`text-2xl text-neutral-100 font-bold leading-none text-shadow-[0_1px_2px_#0008] ${isWide ? '' : 'sm:text-3xl'}`}>
                             Carrera #{raceIndex}
                         </CardTitle>
                         <CardDescription className="text-neutral-400 text-xs">
@@ -143,7 +143,7 @@ export function RaceInput({
                                             />
                                         </div>
                                     ) : (
-                                        <div className={`${isWide ? 'w-16 h-16 text-2xl' : 'w-24 h-24 text-4xl'} rounded-xl bg-neutral-800 flex items-center justify-center font-black text-white border-2 border-neutral-700 shadow-xl`}>
+                                        <div className={`${isWide ? 'w-16 h-16 text-2xl' : 'w-24 h-24 text-4xl'} rounded-xl bg-neutral-800 flex items-center justify-center font-black text-neutral-100 border-2 border-neutral-700 shadow-xl`}>
                                             {p.player.number}
                                         </div>
                                     )}
@@ -171,13 +171,13 @@ export function RaceInput({
                                         {p.player.global_player_id ? (
                                             <Link
                                                 href={`/stats/${p.player.global_player_id}`}
-                                                className={`${isWide ? 'text-xs' : 'text-lg'} font-black text-white hover:text-blue-400 transition-colors tracking-tight truncate leading-tight`}
+                                                className={`${isWide ? 'text-xs' : 'text-lg'} font-black text-neutral-100 hover:text-blue-400 transition-colors tracking-tight truncate leading-tight`}
                                                 target="_blank"
                                             >
                                                 {p.player.name.toUpperCase()}
                                             </Link>
                                         ) : (
-                                            <span className={`${isWide ? 'text-xs' : 'text-xl'} font-black text-white tracking-tight truncate leading-tight`}>
+                                            <span className={`${isWide ? 'text-xs' : 'text-xl'} font-black text-neutral-100 tracking-tight truncate leading-tight`}>
                                                 {p.player.name.toUpperCase()}
                                             </span>
                                         )}
@@ -189,7 +189,7 @@ export function RaceInput({
                                             <Trophy className="w-2.5 h-2.5" /> {stats.wins || 0}
                                         </span>
                                         <span className="text-neutral-600">•</span>
-                                        <span className="text-white font-bold">{stats.total_points || 0} pts</span>
+                                        <span className="text-neutral-100 font-bold">{stats.total_points || 0} pts</span>
                                     </div>
                                 </div>
 
@@ -200,10 +200,10 @@ export function RaceInput({
                                             value={ranks[p.player.id] || ''}
                                             onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
                                         >
-                                            <SelectTrigger className={`w-full px-1.5 bg-black/50 border-neutral-700 text-white font-bold text-xs ${isWide ? 'h-8' : 'h-10'}`}>
+                                            <SelectTrigger className={`w-full px-1.5 bg-black/50 border-neutral-700 text-neutral-100 font-bold text-xs ${isWide ? 'h-8' : 'h-10'}`}>
                                                 <SelectValue placeholder="POSICIÓN" />
                                             </SelectTrigger>
-                                            <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
+                                            <SelectContent className="bg-neutral-900 border-neutral-800 text-neutral-100">
                                                 {availableRanks.map(r => (
                                                     <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-1.5 font-bold text-xs">
                                                         {r}º LUGAR
@@ -219,7 +219,7 @@ export function RaceInput({
                                                 isWide ? 'h-7' : 'h-10 p-1'
                                             } ${extraPoints[p.player.id]
                                                 ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-500'
-                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
+                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-400 hover:border-neutral-500'
                                             }`}
                                             onClick={() => setExtraPoints(prev => ({ ...prev, [p.player.id]: !prev[p.player.id] }))}
                                         >
@@ -232,7 +232,7 @@ export function RaceInput({
                                                 isWide ? 'h-7' : 'h-10 p-1'
                                             } ${fastestLapPlayer === p.player.id
                                                 ? 'bg-purple-500/20 border-purple-500/50 text-purple-400'
-                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
+                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-400 hover:border-neutral-500'
                                             }`}
                                             onClick={() => setFastestLapPlayer(prev => prev === p.player.id ? null : p.player.id)}
                                         >
