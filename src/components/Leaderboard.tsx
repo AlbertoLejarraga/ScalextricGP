@@ -4,10 +4,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
 
-export function Leaderboard({ stats, competitionName, competitionDate }: { stats: TeamStats[], competitionName?: string, competitionDate?: string }) {
+export function Leaderboard({ stats, competitionName, competitionDate, embedded = false }: {
+    stats: TeamStats[],
+    competitionName?: string,
+    competitionDate?: string,
+    embedded?: boolean
+}) {
+    const Surface = embedded ? 'div' : Card;
     return (
-        <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader>
+        <Surface className={embedded ? undefined : "bg-neutral-900 border-neutral-800"}>
+            <CardHeader className={embedded ? "px-4 pt-0 pb-2.5" : undefined}>
                 <h2 className="flex items-center gap-2 text-2xl font-semibold leading-tight uppercase tracking-wide text-blue-400">
                     <Trophy aria-hidden="true" className="size-5 shrink-0" /> Escuderías
                 </h2>
@@ -16,7 +22,7 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                     <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
                 </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className={embedded ? "px-3 pb-3" : undefined}>
                 <Table>
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">
@@ -53,6 +59,6 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                     </TableBody>
                 </Table>
             </CardContent>
-        </Card>
+        </Surface>
     )
 }

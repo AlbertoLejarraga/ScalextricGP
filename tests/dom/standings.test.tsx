@@ -102,6 +102,23 @@ test('renders only the pilot table header when there are no standings', () => {
     expect(table.queryByRole('button')).not.toBeInTheDocument()
 })
 
+test.each([
+    { embedded: false, compact: false },
+    { embedded: true, compact: false },
+    { embedded: true, compact: true },
+])('keeps only the generic table overflow wrapper (embedded=$embedded, compact=$compact)', ({ embedded, compact }) => {
+    const roster = Array.from({ length: 24 }, (_, index) => ({
+        ...pilots[0], player_id: `pilot-${index + 1}`, player_name: `Pilot ${index + 1}`,
+    }))
+    const { container } = render(<PlayerLeaderboard stats={roster} teams={pilotTeams} embedded={embedded} compact={compact} />)
+
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByRole('row')).toHaveLength(roster.length + 1)
+    expect(within(table).getByRole('button', { name: 'Pilot 24' })).toBeVisible()
+    expect(table.parentElement).toHaveClass('overflow-auto')
+    expect(container.querySelector('[class*="max-h-"], .overflow-y-auto')).not.toBeInTheDocument()
+})
+
 test('ranks pilots, formats averages, shows the streak at three wins and passes story metadata', () => {
     render(<PlayerLeaderboard stats={pilots} teams={pilotTeams} {...competition} />)
 
@@ -144,7 +161,7 @@ test('opens the correct pilot card from the row and different cells without expo
     expect(beaCard.getByText('#12')).toHaveStyle({ color: 'rgb(0, 0, 255)' })
     await user.click(beaCard.getByRole('button', { name: 'Close' }))
 
-    await user.click(within(ada).getByRole('cell', { name: '3', exact: true }))
+    await user.click(within(ada).getByRole('cell', { name: '3' }))
     expect(screen.getByRole('heading', { name: 'ADA' })).toBeVisible()
     expect(toPng).not.toHaveBeenCalled()
 })

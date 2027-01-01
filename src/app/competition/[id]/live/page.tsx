@@ -1,16 +1,16 @@
-import { getNextRaces, undoLastRace } from "@/actions/race";
+import { getNextRaces } from "@/actions/race";
 import { createClient } from "@/lib/supabase";
 import { calculateTeamStandings, calculatePlayerStandings } from "@/lib/logic/scoring";
 import { RaceInput } from "@/components/RaceInput";
 import { Leaderboard } from "@/components/Leaderboard";
 import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
+import { LiveStandings } from "@/components/LiveStandings";
 import { UpNextPreview } from "@/components/UpNextPreview";
 import { UndoButton } from "@/components/UndoButton";
 import { ReorganizeButton } from "@/components/ReorganizeButton";
 import { AddRoundButton } from "@/components/AddRoundButton";
 import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy } from "lucide-react";
 
 async function getCompetitionState(id: string) {
@@ -96,79 +96,35 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             <p className="text-2xl text-neutral-200">Una carrera histórica.</p>
                         </div>
                     </div>
-                ) : isWideLayout ? (
-                    /* WIDE LAYOUT (6+ DRIVERS): RACE FULL WIDTH + 3 COLUMNS BELOW */
-                    <div className="space-y-3">
-                        {/* 1. Carrera en juego a todo lo ancho de pantalla */}
-                        <div className="w-full">
-                            <RaceInput
-                                raceId={currentRace.id}
-                                // @ts-ignore
-                                participants={currentRace.race_participants}
-                                raceIndex={currentRace.order_index}
-                                playerStats={playerStandings}
-                                isWideMode={true}
-                            />
-                        </div>
-
-                        {/* 2. Tres columnas inferiores sin scroll general */}
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                            {/* A la izquierda: Clasificación de Escuderías (3/12) */}
-                            <div className="lg:col-span-3">
-                                <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
-                            </div>
-
-                            {/* En la central, más ancha: Próxima carrera y partidas en cola (6/12) */}
-                            <div className="lg:col-span-6 space-y-2">
-                                {!isFinished && nextRaces.length > 1 ? (
-                                    <UpNextPreview competitionId={id} races={nextRaces.slice(1) as any} compact={true} />
-                                ) : (
-                                    <div className="text-xs text-neutral-400 italic p-4 bg-neutral-900/40 rounded-xl border border-white/5 text-center">
-                                        No hay más carreras en cola
-                                    </div>
-                                )}
-                                <AddRoundButton competitionId={id} />
-                            </div>
-
-                            {/* A la derecha: Clasificación de Pilotos con scroll interno (3/12) */}
-                            <div className="lg:col-span-3">
-                                <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} compact={true} />
-                            </div>
-                        </div>
-                    </div>
                 ) : (
-                    /* CLASSIC LAYOUT (< 6 DRIVERS): 3 COLUMNS */
-                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-x-6 gap-y-4">
-                        {/* LEFT COLUMN: TEAM STANDINGS + UP NEXT (3/12) */}
-                        <div className="xl:col-span-3 order-2 xl:order-1 space-y-6">
-                            <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
-
-                            <div className="space-y-2">
-                                {!isFinished && nextRaces.length > 1 ? (
-                                    <UpNextPreview competitionId={id} races={nextRaces.slice(1) as any} />
+                    <div className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26%)] ${isWideLayout ? '' : 'xl:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)_minmax(18rem,1fr)]'}`}>
+                        <div className={`min-w-0 space-y-3 ${isWideLayout ? '' : 'xl:contents xl:space-y-0'}`}>
+                            <div className={`relative z-10 min-w-0 ${isWideLayout ? '' : 'xl:col-start-2 xl:row-start-1'}`}>
+                                {currentRace && (
+                                    <RaceInput
+                                        raceId={currentRace.id}
+                                        participants={currentRace.race_participants}
+                                        raceIndex={currentRace.order_index}
+                                        playerStats={playerStandings}
+                                        isWideMode={isWideLayout}
+                                    />
+                                )}
+                            </div>
+                            <div className={`min-w-0 ${isWideLayout ? '' : 'xl:col-start-1 xl:row-start-1'}`}>
+                                {nextRaces.length > 1 ? (
+                                    <UpNextPreview competitionId={id} races={nextRaces.slice(1)} compact={isWideLayout} />
                                 ) : (
-                                    <div className="text-xs text-neutral-400 italic pl-6 pt-4">No hay más carreras en cola</div>
+                                    <p className="py-2 text-xs italic text-neutral-400">No hay más carreras en cola</p>
                                 )}
                                 <AddRoundButton competitionId={id} />
                             </div>
                         </div>
 
-                        {/* CENTER COLUMN: CURRENT RACE (6/12) */}
-                        <div className="relative z-10 xl:col-span-6 order-1 xl:order-2">
-                            <RaceInput
-                                raceId={currentRace.id}
-                                // @ts-ignore
-                                participants={currentRace.race_participants}
-                                raceIndex={currentRace.order_index}
-                                playerStats={playerStandings}
+                        <div className={`min-w-0 ${isWideLayout ? '' : 'xl:sticky xl:top-20 xl:col-start-3 xl:row-start-1'}`}>
+                            <LiveStandings
+                                pilots={<PlayerLeaderboard embedded compact={isWideLayout} stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />}
+                                teams={<Leaderboard embedded stats={teamStandings} competitionName={compName} competitionDate={compDate} />}
                             />
-                        </div>
-
-                        {/* RIGHT COLUMN: PLAYER STANDINGS (3/12) */}
-                        <div className="xl:col-span-3 order-3">
-                            <div className="sticky top-20">
-                                <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />
-                            </div>
                         </div>
                     </div>
                 )}
