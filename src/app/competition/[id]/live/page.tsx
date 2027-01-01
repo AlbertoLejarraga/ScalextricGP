@@ -12,6 +12,7 @@ import { AddRoundButton } from "@/components/AddRoundButton";
 import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
 import { Trophy } from "lucide-react";
+import styles from "./live.module.css";
 
 async function getCompetitionState(id: string) {
     const supabase = await createClient();
@@ -71,8 +72,13 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
     const isWideLayout = (currentRace?.race_participants?.length || 0) >= 6;
 
     return (
-        <div className="min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100 p-2 lg:p-4 relative">
-            <div className="w-full max-w-[1850px] mx-auto space-y-3">
+        <div className="relative isolate min-h-[calc(100vh-3.5rem)] bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 p-2 text-neutral-100 lg:p-4">
+            <div aria-hidden="true" className={styles.backdrop}>
+                <span className={styles.stripe} />
+                <span className={styles.stripe} />
+                <span className={styles.stripe} />
+            </div>
+            <div className="relative z-10 mx-auto w-full max-w-[1850px] space-y-3">
 
                 {/* Header Actions */}
                 <div className="flex justify-between items-center mb-1">

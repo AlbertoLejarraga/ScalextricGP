@@ -1,0 +1,54 @@
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.stripe {
+    position: absolute;
+    top: -12vh;
+    left: 0;
+    width: clamp(1.5rem, 3.25vw, 3.75rem);
+    height: 124vh;
+    background: var(--color-blue-400);
+    opacity: 0.14;
+    animation: cross-viewport 29s linear -4s infinite;
+}
+
+.stripe:nth-child(2) {
+    width: clamp(2.5rem, 6vw, 7rem);
+    background: var(--color-sky-400);
+    opacity: 0.095;
+    animation-duration: 39s;
+    animation-delay: -18s;
+}
+
+.stripe:nth-child(3) {
+    width: clamp(0.75rem, 1.5vw, 1.5rem);
+    background: var(--color-blue-300);
+    opacity: 0.075;
+    animation-duration: 51s;
+    animation-delay: -34s;
+}
+
+@keyframes cross-viewport {
+    from {
+        transform: translateX(calc(-100% - 22vh)) skewX(-16deg);
+    }
+
+    to {
+        transform: translateX(calc(100vw + 22vh)) skewX(-16deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backdrop {
+        display: none;
+    }
+
+    .stripe {
+        animation: none;
+    }
+}
