@@ -111,12 +111,12 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                 )}
                             </div>
                             <div className={`min-w-0 ${isWideLayout ? '' : 'xl:col-start-1 xl:row-start-1'}`}>
-                                {nextRaces.length > 1 ? (
-                                    <UpNextPreview competitionId={id} races={nextRaces.slice(1)} compact={isWideLayout} />
-                                ) : (
-                                    <p className="py-2 text-xs italic text-neutral-400">No hay más carreras en cola</p>
-                                )}
-                                <AddRoundButton competitionId={id} />
+                                <UpNextPreview
+                                    competitionId={id}
+                                    races={nextRaces.slice(1)}
+                                    compact={isWideLayout}
+                                    roundAction={<AddRoundButton competitionId={id} />}
+                                />
                             </div>
                         </div>
 
