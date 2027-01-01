@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@layer base {
+  a[href]:not([aria-disabled="true"]),
+  :is(button, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="color"], [type="file"])):enabled:not([aria-disabled="true"]),
+  input[type="file"]:enabled:not([aria-disabled="true"])::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 :root {
   --background: 0 0% 3.9%;
   --foreground: 0 0% 98%;
