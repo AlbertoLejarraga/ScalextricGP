@@ -136,11 +136,13 @@ export function LeaderboardStoryDialog({ stats, type, competitionName, competiti
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <Button
-                    className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black italic tracking-tighter text-sm h-12 rounded-xl shadow-lg shadow-blue-900/20 mb-4"
+                <button
+                    type="button"
+                    aria-label={type === 'teams' ? 'Generar story de escuderías' : 'Generar story de pilotos'}
+                    className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-neutral-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
                 >
-                    <Share2 className="w-4 h-4 mr-2" /> GENERAR STORY (9:16)
-                </Button>
+                    <Share2 className="size-5" aria-hidden="true" />
+                </button>
             </DialogTrigger>
             <DialogContent className="bg-neutral-900 border-neutral-800 text-white sm:max-w-md flex flex-col items-center pt-10">
                 <DialogHeader>

@@ -247,8 +247,8 @@ export function RaceInput({
                 </div>
 
                 <Button
-                    className={`w-full font-black bg-blue-600 hover:bg-blue-500 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all ${
-                        isWide ? 'h-11 text-base mt-3' : 'h-14 text-xl mt-8'
+                    className={`w-full px-2 text-[1.375rem] sm:text-2xl font-bold leading-none text-white bg-blue-600 hover:bg-blue-500 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all ${
+                        isWide ? 'h-11 mt-3' : 'h-14 mt-8'
                     }`}
                     onClick={handleSubmit}
                     disabled={submitting}

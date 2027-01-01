@@ -6,11 +6,11 @@ import { LeaderboardStoryDialog } from "./LeaderboardStory";
 export function Leaderboard({ stats, competitionName, competitionDate }: { stats: TeamStats[], competitionName?: string, competitionDate?: string }) {
     return (
         <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader>
+            <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
                 <CardTitle className="text-white">Clasificación en Vivo</CardTitle>
+                <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
             </CardHeader>
             <CardContent>
-                <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
                 <Table>
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">
