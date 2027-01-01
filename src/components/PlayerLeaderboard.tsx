@@ -1,10 +1,19 @@
 'use client'
 
+import { Users } from "lucide-react";
+import type { MouseEvent } from "react";
 import type { PlayerStats, Team } from "@/types/database";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { PilotCardDialog } from "./PilotCard";
 import { LeaderboardStoryDialog } from "./LeaderboardStory";
+
+function openPilotCardFromRow({ currentTarget: row, target }: MouseEvent<HTMLTableRowElement>) {
+    if (!(target instanceof Node) || !row.contains(target)) return;
+
+    const trigger = row.querySelector<HTMLButtonElement>('button[data-pilot-card-trigger]');
+    if (trigger && !trigger.contains(target)) trigger.click();
+}
 
 export function PlayerLeaderboard({ 
     stats, 
@@ -39,14 +48,13 @@ export function PlayerLeaderboard({
                                 <TableHead className="w-8 text-center text-neutral-400 font-bold text-xs p-2">#</TableHead>
                                 <TableHead className="text-neutral-400 font-bold text-xs p-2">PILOTO</TableHead>
                                 <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">PTS</TableHead>
-                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">FICHA</TableHead>
-                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">VIC</TableHead>
+                                <TableHead className="text-center text-neutral-400 font-bold text-xs p-2">WINS</TableHead>
                                 <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold text-xs p-2">AVG</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {stats.map((s, i) => (
-                                <TableRow key={s.player_id} className="border-white/5 hover:bg-white/5 transition-colors group">
+                                <TableRow key={s.player_id} className="border-white/5 hover:bg-white/5 transition-colors group cursor-pointer" onClick={openPilotCardFromRow}>
                                     <TableCell className="text-center font-mono font-bold text-neutral-200 text-xs p-2 group-hover:text-neutral-100">
                                         {i + 1}
                                     </TableCell>
@@ -57,7 +65,20 @@ export function PlayerLeaderboard({
                                             ) : null}
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-1.5 min-w-0">
-                                                    <span className="text-sm font-bold text-neutral-100 truncate max-w-[140px] sm:max-w-none uppercase tracking-tight">{s.player_name}</span>
+                                                    <PilotCardDialog
+                                                        player={{ name: s.player_name, avatar_url: s.avatar_url, number: s.player_number || '?' }}
+                                                        team={teamsById.get(s.team_id) ?? { name: 'SCALEXTRIC', color: '#ffffff' }}
+                                                        stats={s}
+                                                        trigger={
+                                                            <button
+                                                                type="button"
+                                                                data-pilot-card-trigger=""
+                                                                className="cursor-pointer text-sm font-bold text-neutral-100 truncate max-w-[140px] sm:max-w-none uppercase tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400"
+                                                            >
+                                                                {s.player_name}
+                                                            </button>
+                                                        }
+                                                    />
                                                     {(s.current_streak ?? 0) >= 3 && (
                                                         <div className="flex items-center gap-0.5" title={`${s.current_streak} victorias seguidas`}>
                                                             <span className="text-orange-500 animate-pulse text-[10px]">🔥</span>
@@ -70,13 +91,6 @@ export function PlayerLeaderboard({
                                     </TableCell>
                                     <TableCell className="text-center font-black text-neutral-100 text-lg p-2">
                                         {s.total_points}
-                                    </TableCell>
-                                    <TableCell className="text-center p-2">
-                                        <PilotCardDialog
-                                            player={{ name: s.player_name, avatar_url: s.avatar_url, number: s.player_number || '?' }}
-                                            team={teamsById.get(s.team_id) ?? { name: 'SCALEXTRIC', color: '#ffffff' }}
-                                            stats={s}
-                                        />
                                     </TableCell>
                                     <TableCell className="text-center font-mono text-xs text-neutral-200 p-2">
                                         {s.wins ?? 0}

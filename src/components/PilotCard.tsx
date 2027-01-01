@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, type ReactElement } from 'react'
 import { toPng } from 'html-to-image'
 import type { Player, Team, PlayerStats } from "@/types/database"
 import { Share2, Download, Trophy, Target, Zap, Users } from 'lucide-react'
@@ -146,19 +146,21 @@ export function PilotCard({ player, team, stats }: PilotCardProps) {
     )
 }
 
-export function PilotCardDialog({ player, team, stats }: PilotCardProps) {
+export function PilotCardDialog({ player, team, stats, trigger }: PilotCardProps & { trigger?: ReactElement }) {
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-white/5 border-white/10 hover:bg-white/10 text-[10px] h-7 px-2 font-bold"
-                >
-                    PRO
-                </Button>
+                {trigger ?? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="bg-white/5 border-white/10 hover:bg-white/10 text-[10px] h-7 px-2 font-bold"
+                    >
+                        PRO
+                    </Button>
+                )}
             </DialogTrigger>
-            <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100 sm:max-w-md flex flex-col items-center pt-10">
+            <DialogContent aria-describedby={undefined} className="bg-neutral-900 border-neutral-800 text-neutral-100 sm:max-w-md flex flex-col items-center pt-10">
                 <DialogHeader>
                     <DialogTitle className="hidden">Ficha de Piloto Pro</DialogTitle>
                 </DialogHeader>

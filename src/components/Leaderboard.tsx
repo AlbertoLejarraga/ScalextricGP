@@ -21,10 +21,10 @@ export function Leaderboard({ stats, competitionName, competitionDate }: { stats
                     <TableHeader>
                         <TableRow className="border-white/10 hover:bg-transparent">
                             <TableHead className="w-12 text-center text-neutral-400 font-bold">#</TableHead>
-                            <TableHead className="text-neutral-400 font-bold">Escudería</TableHead>
-                            <TableHead className="text-right text-neutral-400 font-bold">Pts</TableHead>
-                            <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold">Wins</TableHead>
-                            <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold">Avg</TableHead>
+                            <TableHead className="text-neutral-400 font-bold">ESCUDERÍA</TableHead>
+                            <TableHead className="text-right text-neutral-400 font-bold">PTS</TableHead>
+                            <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold">WINS</TableHead>
+                            <TableHead className="hidden md:table-cell text-right text-neutral-400 font-bold">AVG</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
