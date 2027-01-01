@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from 'next/link'
-import { Trophy } from 'lucide-react'
+import { UserRound } from 'lucide-react'
 
 type ParticipantWithDetails = RaceParticipant & { player: Player; team: Team }
 
@@ -93,9 +93,9 @@ export function RaceInput({
         : ({
             1: 'grid-cols-1',
             2: 'grid-cols-2',
-            3: 'grid-cols-3',
-            4: 'grid-cols-4',
-            5: 'grid-cols-5'
+            3: 'grid-cols-2 sm:grid-cols-3',
+            4: 'grid-cols-2 sm:grid-cols-4',
+            5: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
         }[totalPlayers] || 'grid-cols-4') + ' gap-4'
 
     return (
@@ -122,74 +122,59 @@ export function RaceInput({
             <CardContent className={isWide ? 'p-3' : 'pt-6'}>
                 <div className={`grid ${gridColsClass}`}>
                     {participants.map((p) => {
-                        const stats = playerStats.find(ps => ps.player_id === p.player_id) || { total_points: 0, wins: 0 };
-                        const hasStreak = (stats as any).current_streak >= 3;
+                        const hasStreak = (playerStats.find(ps => ps.player_id === p.player_id)?.current_streak ?? 0) >= 3;
                         return (
                             <div 
                                 key={p.id} 
-                                className={`relative group flex flex-col items-center bg-neutral-800/20 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40 ${
-                                    isWide ? 'p-2.5' : 'p-6'
+                                className={`relative group flex min-w-0 flex-col items-center bg-neutral-800/20 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40 ${
+                                    isWide ? 'p-2.5' : 'px-3 py-6'
                                 }`}
                             >
-                                {/* Avatar / Number Badge */}
-                                <div className={`relative ${isWide ? 'mb-2' : 'mb-4'}`}>
-                                    {p.player.avatar_url ? (
-                                        <div className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'}`}>
-                                            <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-md group-hover:bg-blue-500/40 transition-all"></div>
-                                            <img
-                                                src={p.player.avatar_url}
-                                                className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'} rounded-xl object-cover border-2 border-neutral-700 shadow-xl group-hover:border-blue-500/50 transition-all`}
-                                                alt={p.player.name}
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className={`${isWide ? 'w-16 h-16 text-2xl' : 'w-24 h-24 text-4xl'} rounded-xl bg-neutral-800 flex items-center justify-center font-black text-neutral-100 border-2 border-neutral-700 shadow-xl`}>
+                                <div className={`w-full text-center font-semibold uppercase leading-tight wrap-anywhere text-neutral-200 ${isWide ? 'mb-2 text-sm sm:text-base' : 'mb-3 text-lg sm:text-xl'}`}>
+                                    {p.team.name}
+                                </div>
+                                <div className={`w-full ${isWide ? 'mb-2 max-w-20' : 'mb-4 max-w-32'}`}>
+                                    <div className="relative aspect-square">
+                                        {p.player.avatar_url ? (
+                                            <>
+                                                <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-md group-hover:bg-blue-500/40 transition-all"></div>
+                                                <img
+                                                    src={p.player.avatar_url}
+                                                    className="relative size-full rounded-xl object-cover border-2 border-neutral-700 shadow-xl group-hover:border-blue-500/50 transition-all"
+                                                    alt={p.player.name}
+                                                />
+                                            </>
+                                        ) : (
+                                            <div className="flex size-full items-center justify-center rounded-xl bg-neutral-800 border-2 border-neutral-700 text-neutral-400 shadow-xl">
+                                                <UserRound aria-hidden="true" className="size-1/2" />
+                                            </div>
+                                        )}
+                                        <div
+                                            className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center font-bold ${
+                                                isWide ? 'w-5 h-5 text-[9px]' : 'w-8 h-8 text-xs'
+                                            } ${getContrastYIQ(p.team.color)}`}
+                                            style={{ backgroundColor: p.team.color }}
+                                        >
                                             {p.player.number}
                                         </div>
-                                    )}
-                                    <div
-                                        className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center font-bold ${
-                                            isWide ? 'w-5 h-5 text-[9px]' : 'w-8 h-8 text-xs'
-                                        } ${getContrastYIQ(p.team.color)}`}
-                                        style={{ backgroundColor: p.team.color }}
-                                    >
-                                        {p.player.number}
+                                        {hasStreak && (
+                                            <div className="absolute -top-2 -right-2 flex items-center animate-bounce z-20 pointer-events-none" title="¡3+ victorias seguidas!">
+                                                <span className="text-base drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]">🔥</span>
+                                            </div>
+                                        )}
                                     </div>
-                                    {hasStreak && (
-                                        <div className="absolute -top-2 -right-2 flex items-center animate-bounce z-20 pointer-events-none" title="¡3+ victorias seguidas!">
-                                            <span className="text-base drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]">🔥</span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Driver Info */}
-                                <div className="text-center mb-1 w-full px-1 min-w-0">
-                                    <div className="text-neutral-400 text-[9px] font-bold uppercase tracking-wider truncate mb-0.5">
-                                        {p.team.name}
-                                    </div>
-                                    <div className="flex items-center justify-center gap-1 min-w-0">
+                                    <div className={`mt-2 w-full text-center font-bold leading-tight wrap-anywhere text-neutral-100 ${isWide ? 'text-base sm:text-lg' : 'text-2xl'}`}>
                                         {p.player.global_player_id ? (
                                             <Link
                                                 href={`/stats/${p.player.global_player_id}`}
-                                                className={`${isWide ? 'text-xs' : 'text-lg'} font-black text-neutral-100 hover:text-blue-400 transition-colors tracking-tight truncate leading-tight`}
+                                                className="block w-full hover:text-blue-400 transition-colors"
                                                 target="_blank"
                                             >
                                                 {p.player.name.toUpperCase()}
                                             </Link>
                                         ) : (
-                                            <span className={`${isWide ? 'text-xs' : 'text-xl'} font-black text-neutral-100 tracking-tight truncate leading-tight`}>
-                                                {p.player.name.toUpperCase()}
-                                            </span>
+                                            p.player.name.toUpperCase()
                                         )}
-                                    </div>
-
-                                    {/* Integrated Stats Badge */}
-                                    <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono text-neutral-300 bg-black/40 px-2 py-0.5 rounded border border-white/5 my-1">
-                                        <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
-                                            <Trophy className="w-2.5 h-2.5" /> {stats.wins || 0}
-                                        </span>
-                                        <span className="text-neutral-600">•</span>
-                                        <span className="text-neutral-100 font-bold">{stats.total_points || 0} pts</span>
                                     </div>
                                 </div>
 

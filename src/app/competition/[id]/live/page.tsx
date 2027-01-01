@@ -5,7 +5,6 @@ import { RaceInput } from "@/components/RaceInput";
 import { Leaderboard } from "@/components/Leaderboard";
 import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
 import { UpNextPreview } from "@/components/UpNextPreview";
-import { CurrentPilotStats } from "@/components/CurrentPilotStats";
 import { UndoButton } from "@/components/UndoButton";
 import { ReorganizeButton } from "@/components/ReorganizeButton";
 import { AddRoundButton } from "@/components/AddRoundButton";
@@ -154,25 +153,15 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             </div>
                         </div>
 
-                        {/* CENTER COLUMN: ACTION & CURRENT STATS (6/12) */}
-                        <div className="xl:col-span-6 order-1 xl:order-2 space-y-6">
-                            <div className="relative z-10 scale-100 origin-top">
-                                <RaceInput
-                                    raceId={currentRace.id}
-                                    // @ts-ignore
-                                    participants={currentRace.race_participants}
-                                    raceIndex={currentRace.order_index}
-                                    playerStats={playerStandings}
-                                />
-                            </div>
-
-                            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300">
-                                <CurrentPilotStats
-                                    // @ts-ignore
-                                    participants={currentRace.race_participants}
-                                    allPlayerStats={playerStandings}
-                                />
-                            </div>
+                        {/* CENTER COLUMN: CURRENT RACE (6/12) */}
+                        <div className="relative z-10 xl:col-span-6 order-1 xl:order-2">
+                            <RaceInput
+                                raceId={currentRace.id}
+                                // @ts-ignore
+                                participants={currentRace.race_participants}
+                                raceIndex={currentRace.order_index}
+                                playerStats={playerStandings}
+                            />
                         </div>
 
                         {/* RIGHT COLUMN: PLAYER STANDINGS (3/12) */}

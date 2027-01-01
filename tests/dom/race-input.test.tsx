@@ -71,6 +71,40 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
+test.each([false, true])('shows driver identity without totals in wide mode %s', (isWideMode) => {
+    const [ada, bea] = participantsFor(raceId, driverNames)
+    const { container } = render(
+        <RaceInput
+            raceId={raceId}
+            raceIndex={1}
+            participants={[
+                { ...ada, player: { ...ada.player, avatar_url: '/ada.png', global_player_id: 'global-ada' } },
+                bea,
+            ]}
+            playerStats={[{
+                player_id: ada.player_id, player_name: ada.player.name, player_number: ada.player.number,
+                team_id: ada.team_id, races_played: 10, total_points: 32, average_points: 3.2, best_rank: 1,
+                wins: 7, current_streak: 3,
+            }]}
+            isWideMode={isWideMode}
+        />,
+    )
+
+    const photo = driverControls('Ada').getByRole('img', { name: 'Ada' })
+    const profile = driverControls('Ada').getByRole('link', { name: 'ADA' })
+    expect(photo).toHaveAttribute('src', '/ada.png')
+    expect(profile).toHaveAttribute('href', '/stats/global-ada')
+    expect(screen.getByText('Red').compareDocumentPosition(photo)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(photo.compareDocumentPosition(profile)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(driverControls('Ada').getByTitle('¡3+ victorias seguidas!')).toBeVisible()
+    expect(driverControls('Ada').queryByText('7')).not.toBeInTheDocument()
+    expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
+
+    expect(driverControls('Bea').queryByRole('img')).not.toBeInTheDocument()
+    expect(container.querySelector('svg.lucide-user-round')).toHaveAttribute('aria-hidden', 'true')
+    expect(driverControls('Bea').getAllByText('2')).toHaveLength(1)
+})
+
 test('submits unique ranks for all drivers with a toggled extra point and only the last fastest lap', async () => {
     const user = userEvent.setup()
     render(<RaceInput raceId={raceId} raceIndex={1} participants={participantsFor(raceId, [...driverNames, 'Cora', 'Dani'])} />)
