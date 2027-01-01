@@ -292,7 +292,7 @@ export function UpNextPreview({
                             Partidas En Cola ({later.length})
                         </h3>
                         {moveError && <p role="alert" className="text-xs text-red-400">{moveError}</p>}
-                        <ul role="list" aria-label="Partidas En Cola" className={`${compact ? "max-h-[140px]" : "max-h-[400px]"} overflow-x-hidden overflow-y-auto space-y-1.5 custom-scrollbar`}>
+                        <ul role="list" aria-label="Partidas En Cola" className={`${styles.queuedList} overflow-x-hidden overflow-y-auto space-y-1.5 custom-scrollbar`}>
                             {later.map((race, idx) => (
                                 <li key={race.id} className={styles.queuedRace}>
                                     <RaceLineup participants={race.race_participants} />

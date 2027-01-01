@@ -1,5 +1,5 @@
 .lineup {
-    --band-height: 3.5rem;
+    --band-height: 5.75rem;
     min-width: 0;
     min-height: var(--band-height);
     overflow: clip;
@@ -8,15 +8,23 @@
 }
 
 .compact .lineup {
-    --band-height: 3.375rem;
+    --band-height: 5.25rem;
 }
 
 .lineup.featuredLineup {
-    --band-height: 6rem;
+    --band-height: 9.5rem;
 }
 
 .compact .lineup.featuredLineup {
-    --band-height: 4.25rem;
+    --band-height: 7.5rem;
+}
+
+.queuedList {
+    max-height: 26rem;
+}
+
+.compact .queuedList {
+    max-height: 17rem;
 }
 
 .lineupBand {
@@ -63,10 +71,15 @@
 }
 
 .driverSurface {
+    --tile-color: color-mix(in srgb, var(--team-color, var(--color-blue-500)) 40%, var(--color-neutral-900));
     position: absolute;
     inset: 0 calc(-1 * (var(--right-slant) + var(--overlap))) 0 calc(-1 * var(--left-slant));
     pointer-events: auto;
-    background: color-mix(in srgb, var(--team-color, var(--color-blue-500)) 40%, var(--color-neutral-900));
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--tile-color) 82%, var(--color-neutral-950)),
+        var(--tile-color)
+    );
     clip-path: polygon(
         calc(2 * var(--left-slant)) 0,
         100% 0,

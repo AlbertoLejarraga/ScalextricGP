@@ -84,6 +84,10 @@ test.each([false, true])('shows featured and queued lineups without visible race
     expect(featured.getByText('Bea')).toBeInTheDocument()
     expect(featured.queryByText(/^\d+$/)).not.toBeInTheDocument()
     expect(panel.getByRole('heading', { name: 'Partidas En Cola (2)' })).toBeInTheDocument()
+    const queue = panel.getByRole('list', { name: 'Partidas En Cola' })
+    expect(queue).toHaveClass('overflow-y-auto')
+    expect(queue).toContainElement(queuedRace(3).getByRole('button', { name: 'Subir carrera 3' }))
+    expect(queue).toContainElement(queuedRace(4).getByRole('button', { name: 'Bajar carrera 4' }))
     expect(panel.getByRole('button', { name: 'Añadir ronda extra' })).toBeInTheDocument()
     expect(queuedRace(3).getByText('Cora')).toBeInTheDocument()
     expect(queuedRace(3).getByText('Dani')).toBeInTheDocument()
@@ -257,10 +261,10 @@ test('honors reduced motion at mount and when the system preference changes', ()
     expect(viewport.scrollLeft).toBe(stoppedAt)
 })
 
-test('keeps the decorative avatar name outside the clipped surface and player names as the accessible fallback', () => {
+test.each([false, true])('keeps the decorative avatar name outside the clipped surface and player names as the accessible fallback (compact: %s)', compact => {
     const featured = upcomingRace(2, ['Cora', 'Dani'], { Cora: '/cora.png' })
     const queued = upcomingRace(3, ['Cora', 'Dani'], { Cora: '/cora.png' })
-    render(<UpNextPreview competitionId={competitionId} races={[featured, queued]} />)
+    render(<UpNextPreview competitionId={competitionId} races={[featured, queued]} compact={compact} />)
 
     for (const lineup of [featuredRace(), queuedRace(3)]) {
         const [avatarTile, fallbackTile] = lineup.getAllByRole('listitem')
