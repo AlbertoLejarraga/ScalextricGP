@@ -1,0 +1,91 @@
+.panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "current" "upcoming" "standings";
+    align-items: start;
+    gap: 1rem;
+}
+
+.current {
+    grid-area: current;
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+.upcoming {
+    grid-area: upcoming;
+    min-width: 0;
+}
+
+.standings {
+    grid-area: standings;
+    min-width: 0;
+}
+
+@media (min-width: 62rem) {
+    .panels {
+        grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr) minmax(17rem, 1.1fr);
+        grid-template-areas: "upcoming current standings";
+    }
+
+    .standings {
+        position: sticky;
+        top: 5rem;
+    }
+}
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.stripe {
+    position: absolute;
+    top: -12vh;
+    left: 0;
+    width: clamp(1.5rem, 3.25vw, 3.75rem);
+    height: 124vh;
+    background: var(--color-blue-400);
+    opacity: 0.14;
+    animation: cross-viewport 29s linear -4s infinite;
+}
+
+.stripe:nth-child(2) {
+    width: clamp(2.5rem, 6vw, 7rem);
+    background: var(--color-sky-400);
+    opacity: 0.095;
+    animation-duration: 39s;
+    animation-delay: -18s;
+}
+
+.stripe:nth-child(3) {
+    width: clamp(0.75rem, 1.5vw, 1.5rem);
+    background: var(--color-blue-300);
+    opacity: 0.075;
+    animation-duration: 51s;
+    animation-delay: -34s;
+}
+
+@keyframes cross-viewport {
+    from {
+        transform: translateX(calc(-100% - 22vh)) skewX(-16deg);
+    }
+
+    to {
+        transform: translateX(calc(100vw + 22vh)) skewX(-16deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backdrop {
+        display: none;
+    }
+
+    .stripe {
+        animation: none;
+    }
+}

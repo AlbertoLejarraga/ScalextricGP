@@ -66,7 +66,7 @@ export function AddPlayerForm({
                 <div className="relative flex-1">
                     <Input
                         value={name} onChange={e => setName(e.target.value)}
-                        placeholder="Nombre" className="h-9 bg-neutral-800 border-neutral-700 text-white pr-8"
+                        placeholder="Nombre" className="h-9 bg-neutral-800 border-neutral-700 text-neutral-100 pr-8"
                     />
                     <Dialog open={openHistory} onOpenChange={setOpenHistory}>
                         <DialogTrigger asChild>
@@ -74,7 +74,7 @@ export function AddPlayerForm({
                                 <History className="w-4 h-4" />
                             </Button>
                         </DialogTrigger>
-                        <DialogContent className="bg-neutral-900 border-neutral-800 text-white">
+                        <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100">
                             <DialogHeader>
                                 <DialogTitle>Seleccionar Piloto Existente</DialogTitle>
                             </DialogHeader>
@@ -92,7 +92,7 @@ export function AddPlayerForm({
                                         )}
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm">{p.name}</span>
-                                            <span className="text-xs text-neutral-500">#{p.number}</span>
+                                            <span className="text-xs text-neutral-400">#{p.number}</span>
                                         </div>
                                     </div>
                                 ))}
@@ -103,7 +103,7 @@ export function AddPlayerForm({
 
                 <Input
                     value={num} onChange={e => setNum(e.target.value)}
-                    placeholder="#" className="h-9 w-16 bg-neutral-800 border-neutral-700 text-white"
+                    placeholder="#" className="h-9 w-16 bg-neutral-800 border-neutral-700 text-neutral-100"
                 />
             </div>
 

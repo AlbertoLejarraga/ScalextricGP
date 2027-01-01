@@ -1,261 +1,346 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { RaceParticipant, Player, Team, PlayerStats } from "@/types/database"
-import { submitRaceResult } from "@/actions/race"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import Link from 'next/link'
-import { Trophy } from 'lucide-react'
+import {
+    closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor,
+    defaultDropAnimation, useSensor, useSensors,
+    type CollisionDetection, type DragEndEvent,
+} from '@dnd-kit/core'
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { CarFront, UserRound } from 'lucide-react'
+import { useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import type { RaceParticipant, Player, Team, PlayerStats } from '@/types/database'
+import { submitRaceResult } from '@/actions/race'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import styles from './RaceInput.module.css'
 
-type ParticipantWithDetails = RaceParticipant & { player: Player; team: Team }
+type Participant = RaceParticipant & { player: Player; team: Team }
 
-function getContrastYIQ(hexcolor: string) {
-    if (!hexcolor) return 'text-white';
-    hexcolor = hexcolor.replace("#", "");
-    if (hexcolor.length === 3) {
-        hexcolor = hexcolor.split('').map(c => c + c).join('');
-    }
-    const r = parseInt(hexcolor.substr(0, 2), 16);
-    const g = parseInt(hexcolor.substr(2, 2), 16);
-    const b = parseInt(hexcolor.substr(4, 2), 16);
-    const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-    return (yiq >= 128) ? 'text-black' : 'text-white';
+type RaceInputProps = {
+    raceId: string
+    participants: Participant[]
+    raceIndex: number
+    playerStats?: PlayerStats[]
 }
 
-export function RaceInput({
-    raceId,
-    participants,
-    raceIndex,
-    playerStats = [],
-    isWideMode = false
+const orderingHelp = 'Arrastra una fila para ordenar la llegada. Con el teclado, enfoca la posición, pulsa Espacio o Intro para levantar y soltar, usa las flechas arriba y abajo para mover y Escape para cancelar.'
+const motionQuery = '(prefers-reduced-motion: reduce)'
+const dropAnimation = { ...defaultDropAnimation, duration: 140, easing: 'ease-out' }
+const collisionDetection: CollisionDetection = (args) => {
+    const pointer = args.pointerCoordinates
+    if (!pointer) return closestCenter(args)
+
+    const hits = pointerWithin(args)
+    if (hits.length) return hits
+
+    const rows = [...args.droppableRects.values()]
+        .filter(row => row.left <= pointer.x && pointer.x <= row.right)
+    const top = Math.min(...rows.map(row => row.top))
+    const bottom = Math.max(...rows.map(row => row.bottom))
+    if (pointer.y < top || pointer.y > bottom) return []
+
+    return closestCenter({
+        ...args,
+        collisionRect: {
+            left: pointer.x, right: pointer.x, top: pointer.y, bottom: pointer.y, width: 0, height: 0,
+        },
+    })
+}
+
+function subscribeToMotion(onChange: () => void) {
+    const preference = window.matchMedia(motionQuery)
+    preference.addEventListener('change', onChange)
+    return () => preference.removeEventListener('change', onChange)
+}
+
+function prefersReducedMotion() {
+    return window.matchMedia(motionQuery).matches
+}
+
+function initialOrder(participants: Participant[]) {
+    const ordered = participants.every(({ lane }) => Number.isFinite(lane))
+        ? [...participants].sort((a, b) => a.lane! - b.lane!)
+        : participants
+    return ordered.map(({ player_id }) => player_id)
+}
+
+function moveDriver(order: string[], driverId: string, targetId: string) {
+    const from = order.indexOf(driverId)
+    const to = order.indexOf(targetId)
+    return from < 0 || to < 0 || from === to ? order : arrayMove(order, from, to)
+}
+
+function linearChannel(channel: number) {
+    const srgb = channel / 255
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+}
+
+function luminance([red, green, blue]: number[]) {
+    return 0.2126 * linearChannel(red) + 0.7152 * linearChannel(green) + 0.0722 * linearChannel(blue)
+}
+
+function contrastingNeutral(light: number) {
+    return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? '#000' : '#fff'
+}
+
+function teamTint({ team }: Participant) {
+    const candidate = team.color?.trim()
+    const color = candidate && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(candidate) ? candidate : '#e2e8f0'
+    const hex = color.length === 4 ? [...color.slice(1)].map(channel => channel.repeat(2)).join('') : color.slice(1)
+    const channels = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16))
+
+    return {
+        '--team-color': color,
+        '--team-icon-color': contrastingNeutral(luminance(channels)),
+    } as CSSProperties
+}
+
+function isBonusTarget(target: EventTarget) {
+    return target instanceof Element && target.closest('[data-race-bonus]') !== null
+}
+
+function DriverDetails({ participant, streak }: { participant: Participant; streak: number }) {
+    const { player } = participant
+    return (
+        <>
+            <span className={styles.carBay} aria-hidden="true">
+                <CarFront className={styles.car} />
+            </span>
+            <span className={styles.avatar}>
+                {player.avatar_url
+                    ? <img src={player.avatar_url} alt="" draggable={false} />
+                    : <UserRound aria-hidden="true" />}
+            </span>
+            <span className={styles.name} title={player.name}>{player.name}</span>
+            {streak >= 3 && (
+                <span role="img" aria-label={`${streak} victorias seguidas`} title={`${streak} victorias seguidas`} className={styles.streak}>🔥</span>
+            )}
+        </>
+    )
+}
+
+function BonusLabel({ fastest }: { fastest?: boolean }) {
+    return fastest ? <><span>Vuelta</span> <span>rápida</span></> : <span>+1</span>
+}
+
+function SortableDriver({
+    participant, place, streak, extraPoint, fastestLap, disabled, reducedMotion, onExtraPoint, onFastestLap,
 }: {
-    raceId: string,
-    participants: ParticipantWithDetails[],
-    raceIndex: number,
-    playerStats?: PlayerStats[],
-    isWideMode?: boolean
+    participant: Participant
+    place: number
+    streak: number
+    extraPoint: boolean
+    fastestLap: boolean
+    disabled: boolean
+    reducedMotion: boolean
+    onExtraPoint: () => void
+    onFastestLap: () => void
 }) {
-    // State: map of playerId -> Rank (number)
-    const [ranks, setRanks] = useState<Record<string, string>>({})
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+        id: participant.player_id,
+        disabled,
+        transition: reducedMotion ? null : { duration: 140, easing: 'ease-out' },
+        attributes: { roleDescription: 'posición para ordenar' },
+    })
+    const { name } = participant.player
+
+    return (
+        <li
+            ref={setNodeRef}
+            className={`${styles.row} ${isDragging ? styles.dragSource : ''}`}
+            data-disabled={disabled || undefined}
+            style={{ ...teamTint(participant), transform: CSS.Translate.toString(transform), transition }}
+            onMouseDown={(event) => {
+                if (event.button === 0 && !isBonusTarget(event.target)) {
+                    listeners?.onMouseDown?.(event)
+                }
+            }}
+            onTouchStart={(event) => {
+                if (!isBonusTarget(event.target)) {
+                    listeners?.onTouchStart?.(event)
+                }
+            }}
+        >
+            <button
+                {...attributes}
+                ref={setActivatorNodeRef}
+                type="button"
+                className={styles.position}
+                aria-label={`Mover a ${name}, posición ${place}`}
+                disabled={disabled}
+                onKeyDown={(event) => listeners?.onKeyDown?.(event)}
+            >
+                <span>{place}º</span>
+            </button>
+            <DriverDetails participant={participant} streak={streak} />
+            <button
+                type="button"
+                className={`${styles.bonus} ${styles.extra}`}
+                data-race-bonus
+                aria-label={`Punto extra (+1) para ${name}`}
+                aria-pressed={extraPoint}
+                disabled={disabled}
+                onClick={onExtraPoint}
+            >
+                <BonusLabel />
+            </button>
+            <button
+                type="button"
+                className={`${styles.bonus} ${styles.fastest}`}
+                data-race-bonus
+                aria-label={`Vuelta rápida para ${name}`}
+                aria-pressed={fastestLap}
+                disabled={disabled}
+                onClick={onFastestLap}
+            >
+                <BonusLabel fastest />
+            </button>
+        </li>
+    )
+}
+
+function DraggedDriver({ participant, place, streak, extraPoint, fastestLap }: {
+    participant: Participant
+    place: number
+    streak: number
+    extraPoint: boolean
+    fastestLap: boolean
+}) {
+    return (
+        <div aria-hidden="true" className={`${styles.row} ${styles.dragPreview}`} style={teamTint(participant)}>
+            <span className={styles.position}><span>{place}º</span></span>
+            <DriverDetails participant={participant} streak={streak} />
+            <span className={`${styles.bonus} ${styles.extra}`} data-selected={extraPoint}><BonusLabel /></span>
+            <span className={`${styles.bonus} ${styles.fastest}`} data-selected={fastestLap}><BonusLabel fastest /></span>
+        </div>
+    )
+}
+
+function RaceResultForm({ raceId, participants, raceIndex, playerStats = [] }: RaceInputProps) {
+    const [order, setOrder] = useState(() => initialOrder(participants))
     const [extraPoints, setExtraPoints] = useState<Record<string, boolean>>({})
     const [fastestLapPlayer, setFastestLapPlayer] = useState<string | null>(null)
+    const [drag, setDrag] = useState<{ driverId: string; targetId: string | null } | null>(null)
     const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const submissionLocked = useRef(false)
+    const dndId = useId()
+    const helpId = useId()
+    const reducedMotion = useSyncExternalStore(subscribeToMotion, prefersReducedMotion, () => false)
+    const sensors = useSensors(
+        useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: reducedMotion ? 'auto' : 'smooth' }),
+    )
+    const roster = new Map(participants.map(participant => [participant.player_id, participant]))
+    const orderedIds = [...new Set([...order, ...initialOrder(participants)])].filter(id => roster.has(id))
+    const projectedIds = drag?.targetId ? moveDriver(orderedIds, drag.driverId, drag.targetId) : orderedIds
+    const activeDriver = drag ? roster.get(drag.driverId) : undefined
+    const streaks = new Map(playerStats.map(stats => [stats.player_id, stats.current_streak ?? 0]))
 
-    // BUG FIX: Reset state when race changes
-    useEffect(() => {
-        setSubmitting(false)
-        setRanks({})
-        setExtraPoints({})
-        setFastestLapPlayer(null)
-    }, [raceId])
-
-    // Derived: available ranks
-    const totalPlayers = participants.length
-    const isWide = isWideMode || totalPlayers >= 6
-    const availableRanks = Array.from({ length: totalPlayers }, (_, i) => (i + 1).toString())
+    const finishDrag = ({ active, over }: DragEndEvent) => {
+        setDrag(null)
+        if (over) setOrder(moveDriver(orderedIds, String(active.id), String(over.id)))
+    }
 
     const handleSubmit = async () => {
+        if (submissionLocked.current || drag || !orderedIds.length) return
+        submissionLocked.current = true
         setSubmitting(true)
+        setError(null)
         try {
-            // Convert to format
-            const payload = Object.entries(ranks).map(([pid, r]) => ({
-                playerId: pid,
-                rank: parseInt(r),
-                extraPoint: !!extraPoints[pid],
-                fastestLap: fastestLapPlayer === pid
-            }))
-
-            if (payload.length !== totalPlayers) {
-                alert('Por favor asigna una posición a todos los pilotos')
-                setSubmitting(false)
-                return
-            }
-
-            // Check duplicates
-            const uniqueRanks = new Set(payload.map(p => p.rank))
-            if (uniqueRanks.size !== totalPlayers) {
-                alert('Posiciones duplicadas')
-                setSubmitting(false)
-                return
-            }
-
-            await submitRaceResult(raceId, payload)
-        } catch (e: any) {
-            alert(e.message)
+            await submitRaceResult(raceId, orderedIds.map((playerId, index) => ({
+                playerId,
+                rank: index + 1,
+                extraPoint: !!extraPoints[playerId],
+                fastestLap: fastestLapPlayer === playerId,
+            })))
+        } catch (error) {
+            submissionLocked.current = false
             setSubmitting(false)
+            setError(error instanceof Error ? error.message : 'No se pudieron guardar los resultados.')
         }
     }
 
-    const gridColsClass = isWide
-        ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5'
-        : ({
-            1: 'grid-cols-1',
-            2: 'grid-cols-2',
-            3: 'grid-cols-3',
-            4: 'grid-cols-4',
-            5: 'grid-cols-5'
-        }[totalPlayers] || 'grid-cols-4') + ' gap-4'
+    const driverName = (id: string | number) => roster.get(String(id))?.player.name
+    const position = (id: string | number) => orderedIds.indexOf(String(id)) + 1
 
     return (
-        <Card className={`bg-neutral-900 border-neutral-800 ${isWide ? 'mb-3 border-blue-900/40' : 'mb-8 border-2 border-blue-900/50'}`}>
-            <CardHeader className={`border-b border-neutral-800/80 ${isWide ? 'py-2.5 px-4' : 'pb-4'}`}>
-                <div className="flex justify-between items-center">
-                    <div>
-                        <CardTitle className={`${isWide ? 'text-xl' : 'text-2xl'} text-white font-black tracking-tighter`}>
-                            Carrera #{raceIndex}
-                        </CardTitle>
-                        <CardDescription className="text-neutral-400 text-xs">
-                            {isWide ? 'Asigna posición de llegada a cada piloto' : 'Introduce el orden de llegada'}
-                        </CardDescription>
-                    </div>
-                    <div className="relative group">
-                        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-cyan-500 rounded blur opacity-25 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-pulse"></div>
-                        <div className="relative px-3 py-1 bg-black ring-1 ring-blue-500/50 text-blue-400 rounded text-[11px] font-black tracking-[0.15em] flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span>
-                            EN VIVO
-                        </div>
-                    </div>
+        <Card className="min-w-0 border-blue-900/50 bg-neutral-900">
+            <CardHeader className={`${styles.raceHeader} space-y-0`}>
+                <div className={styles.liveBadge}>
+                    <span aria-hidden="true" className={styles.liveLight} /> EN VIVO
                 </div>
+                <h2 className={styles.raceTitle}>CARRERA {raceIndex}</h2>
             </CardHeader>
-            <CardContent className={isWide ? 'p-3' : 'pt-6'}>
-                <div className={`grid ${gridColsClass}`}>
-                    {participants.map((p) => {
-                        const stats = playerStats.find(ps => ps.player_id === p.player_id) || { total_points: 0, wins: 0 };
-                        const hasStreak = (stats as any).current_streak >= 3;
-                        return (
-                            <div 
-                                key={p.id} 
-                                className={`relative group flex flex-col items-center bg-neutral-800/20 rounded-xl border border-neutral-800 transition-all hover:border-blue-500/50 hover:bg-neutral-800/40 ${
-                                    isWide ? 'p-2.5' : 'p-6'
-                                }`}
-                            >
-                                {/* Avatar / Number Badge */}
-                                <div className={`relative ${isWide ? 'mb-2' : 'mb-4'}`}>
-                                    {p.player.avatar_url ? (
-                                        <div className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'}`}>
-                                            <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-md group-hover:bg-blue-500/40 transition-all"></div>
-                                            <img
-                                                src={p.player.avatar_url}
-                                                className={`relative ${isWide ? 'w-16 h-16' : 'w-32 h-32'} rounded-xl object-cover border-2 border-neutral-700 shadow-xl group-hover:border-blue-500/50 transition-all`}
-                                                alt={p.player.name}
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className={`${isWide ? 'w-16 h-16 text-2xl' : 'w-24 h-24 text-4xl'} rounded-xl bg-neutral-800 flex items-center justify-center font-black text-white border-2 border-neutral-700 shadow-xl`}>
-                                            {p.player.number}
-                                        </div>
-                                    )}
-                                    <div
-                                        className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center font-bold ${
-                                            isWide ? 'w-5 h-5 text-[9px]' : 'w-8 h-8 text-xs'
-                                        } ${getContrastYIQ(p.team.color)}`}
-                                        style={{ backgroundColor: p.team.color }}
-                                    >
-                                        {p.player.number}
-                                    </div>
-                                    {hasStreak && (
-                                        <div className="absolute -top-2 -right-2 flex items-center animate-bounce z-20 pointer-events-none" title="¡3+ victorias seguidas!">
-                                            <span className="text-base drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]">🔥</span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Driver Info */}
-                                <div className="text-center mb-1 w-full px-1 min-w-0">
-                                    <div className="text-neutral-400 text-[9px] font-bold uppercase tracking-wider truncate mb-0.5">
-                                        {p.team.name}
-                                    </div>
-                                    <div className="flex items-center justify-center gap-1 min-w-0">
-                                        {p.player.global_player_id ? (
-                                            <Link
-                                                href={`/stats/${p.player.global_player_id}`}
-                                                className={`${isWide ? 'text-xs' : 'text-lg'} font-black text-white hover:text-blue-400 transition-colors tracking-tight truncate leading-tight`}
-                                                target="_blank"
-                                            >
-                                                {p.player.name.toUpperCase()}
-                                            </Link>
-                                        ) : (
-                                            <span className={`${isWide ? 'text-xs' : 'text-xl'} font-black text-white tracking-tight truncate leading-tight`}>
-                                                {p.player.name.toUpperCase()}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Integrated Stats Badge */}
-                                    <div className="flex items-center justify-center gap-1.5 text-[10px] font-mono text-neutral-300 bg-black/40 px-2 py-0.5 rounded border border-white/5 my-1">
-                                        <span className="flex items-center gap-0.5 text-yellow-400 font-bold">
-                                            <Trophy className="w-2.5 h-2.5" /> {stats.wins || 0}
-                                        </span>
-                                        <span className="text-neutral-600">•</span>
-                                        <span className="text-white font-bold">{stats.total_points || 0} pts</span>
-                                    </div>
-                                </div>
-
-                                {/* Rank Selection & Extra Point / Fastest Lap */}
-                                <div className="flex flex-col gap-1.5 w-full mt-auto">
-                                    <div className="w-full">
-                                        <Select
-                                            value={ranks[p.player.id] || ''}
-                                            onValueChange={(val) => setRanks(prev => ({ ...prev, [p.player.id]: val }))}
-                                        >
-                                            <SelectTrigger className={`w-full px-1.5 bg-black/50 border-neutral-700 text-white font-bold text-xs ${isWide ? 'h-8' : 'h-10'}`}>
-                                                <SelectValue placeholder="POSICIÓN" />
-                                            </SelectTrigger>
-                                            <SelectContent className="bg-neutral-900 border-neutral-800 text-white">
-                                                {availableRanks.map(r => (
-                                                    <SelectItem key={r} value={r} className="focus:bg-blue-600 focus:text-white py-1.5 font-bold text-xs">
-                                                        {r}º LUGAR
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div className="flex items-center gap-1 w-full">
-                                        <div
-                                            className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${
-                                                isWide ? 'h-7' : 'h-10 p-1'
-                                            } ${extraPoints[p.player.id]
-                                                ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-500'
-                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
-                                            }`}
-                                            onClick={() => setExtraPoints(prev => ({ ...prev, [p.player.id]: !prev[p.player.id] }))}
-                                        >
-                                            <span className="text-[7px] font-black uppercase leading-none">Punto</span>
-                                            <span className="text-[8px] font-black uppercase leading-none">Extra</span>
-                                        </div>
-
-                                        <div
-                                            className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${
-                                                isWide ? 'h-7' : 'h-10 p-1'
-                                            } ${fastestLapPlayer === p.player.id
-                                                ? 'bg-purple-500/20 border-purple-500/50 text-purple-400'
-                                                : 'bg-neutral-800/40 border-neutral-700 text-neutral-500 hover:border-neutral-500'
-                                            }`}
-                                            onClick={() => setFastestLapPlayer(prev => prev === p.player.id ? null : p.player.id)}
-                                        >
-                                            <span className="text-[7px] font-black uppercase leading-none">Vuelta</span>
-                                            <span className="text-[8px] font-black uppercase leading-none">Rápida</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-
+            <CardContent className={styles.raceContent}>
+                <p id={helpId} className="sr-only">{orderingHelp}</p>
+                <DndContext
+                    id={dndId}
+                    sensors={sensors}
+                    collisionDetection={collisionDetection}
+                    accessibility={{
+                        screenReaderInstructions: { draggable: orderingHelp },
+                        announcements: {
+                            onDragStart: ({ active }) => `${driverName(active.id)}, posición ${position(active.id)}. En movimiento.`,
+                            onDragOver: ({ over }) => over ? `Posición ${position(over.id)}.` : 'Fuera de la lista.',
+                            onDragEnd: ({ active, over }) => over
+                                ? `${driverName(active.id)}, posición ${position(over.id)} confirmada.`
+                                : 'Sin cambios en el orden.',
+                            onDragCancel: () => 'Movimiento cancelado. Sin cambios en el orden.',
+                        },
+                    }}
+                    onDragStart={({ active }) => setDrag({ driverId: String(active.id), targetId: String(active.id) })}
+                    onDragOver={({ over }) => setDrag(current => current && { ...current, targetId: over ? String(over.id) : null })}
+                    onDragEnd={finishDrag}
+                    onDragCancel={() => setDrag(null)}
+                >
+                    <SortableContext items={orderedIds} strategy={verticalListSortingStrategy}>
+                        <ol className={styles.rows} role="list" aria-label="Orden de llegada" aria-describedby={helpId}>
+                            {orderedIds.map(id => (
+                                <SortableDriver
+                                    key={id}
+                                    participant={roster.get(id)!}
+                                    place={projectedIds.indexOf(id) + 1}
+                                    streak={streaks.get(id) ?? 0}
+                                    extraPoint={!!extraPoints[id]}
+                                    fastestLap={fastestLapPlayer === id}
+                                    disabled={submitting}
+                                    reducedMotion={reducedMotion}
+                                    onExtraPoint={() => setExtraPoints(prev => ({ ...prev, [id]: !prev[id] }))}
+                                    onFastestLap={() => setFastestLapPlayer(prev => prev === id ? null : id)}
+                                />
+                            ))}
+                        </ol>
+                    </SortableContext>
+                    <DragOverlay className={styles.overlay} dropAnimation={reducedMotion ? null : dropAnimation}>
+                        {activeDriver && (
+                            <DraggedDriver
+                                participant={activeDriver}
+                                place={projectedIds.indexOf(activeDriver.player_id) + 1}
+                                streak={streaks.get(activeDriver.player_id) ?? 0}
+                                extraPoint={!!extraPoints[activeDriver.player_id]}
+                                fastestLap={fastestLapPlayer === activeDriver.player_id}
+                            />
+                        )}
+                    </DragOverlay>
+                </DndContext>
+                {!orderedIds.length && <p className={styles.help}>No hay pilotos en esta carrera.</p>}
+                {error && <p role="alert" className={styles.error}>{error}</p>}
                 <Button
-                    className={`w-full font-black bg-blue-600 hover:bg-blue-500 rounded-xl shadow-lg shadow-blue-900/20 active:scale-[0.98] transition-all ${
-                        isWide ? 'h-11 text-base mt-3' : 'h-14 text-xl mt-8'
-                    }`}
+                    type="button"
+                    className={styles.confirm}
                     onClick={handleSubmit}
-                    disabled={submitting}
+                    disabled={submitting || !!drag || !orderedIds.length}
                 >
                     {submitting ? 'GUARDANDO...' : 'CONFIRMAR RESULTADOS'}
                 </Button>
             </CardContent>
         </Card>
     )
+}
+
+export function RaceInput(props: RaceInputProps) {
+    return <RaceResultForm key={props.raceId} {...props} />
 }

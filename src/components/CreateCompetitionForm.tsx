@@ -27,13 +27,13 @@ export function CreateCompetitionForm() {
     return (
         <div className="space-y-4">
             <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-300">Nueva Competición</label>
+                <label className="text-sm font-medium text-neutral-400">Nueva Competición</label>
                 <div className="flex gap-2">
                     <Input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Nombre (ej: GP Verano 2026)"
-                        className="bg-neutral-800 border-neutral-700 text-white placeholder:text-neutral-500"
+                        className="bg-neutral-800 border-neutral-700 text-neutral-100 placeholder:text-neutral-400"
                     />
                     <Button
                         onClick={handleCreate}

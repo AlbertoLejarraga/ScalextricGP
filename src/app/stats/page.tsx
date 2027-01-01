@@ -16,14 +16,14 @@ export default async function StatsIndexPage() {
     const players = await getGlobalPlayers();
 
     return (
-        <div className="min-h-screen bg-neutral-950 text-white pt-20 pb-10 px-4">
+        <div className="min-h-screen bg-neutral-950 text-neutral-100 pt-20 pb-10 px-4">
             <GlobalNav />
             <div className="max-w-5xl mx-auto space-y-8">
                 <div className="text-center space-y-2">
-                    <h1 className="text-4xl font-bold bg-gradient-to-br from-white to-neutral-500 bg-clip-text text-transparent">
+                    <h1 className="text-4xl sm:text-5xl font-semibold bg-gradient-to-br from-white to-neutral-500 bg-clip-text text-transparent drop-shadow-[0_1px_2px_#0008]">
                         Pilotos Registrados
                     </h1>
-                    <p className="text-neutral-400">Salón de la Fama - Histórico Global</p>
+                    <p className="text-neutral-200">Salón de la Fama - Histórico Global</p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -36,7 +36,7 @@ export default async function StatsIndexPage() {
                                             <img src={p.avatar_url} className="w-full h-full rounded-full object-cover border-2 border-neutral-700 group-hover:border-blue-500 transition-colors" />
                                         </div>
                                     ) : (
-                                        <div className="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-2xl font-bold text-neutral-600 border-2 border-dashed border-neutral-700 group-hover:border-blue-500 transition-colors">
+                                        <div className="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center text-2xl font-bold text-neutral-400 border-2 border-dashed border-neutral-700 group-hover:border-blue-500 transition-colors">
                                             {p.name.charAt(0)}
                                         </div>
                                     )}

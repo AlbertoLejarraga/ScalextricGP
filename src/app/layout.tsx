@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Blinker } from "next/font/google";
 import "./globals.css";
+import { ClipboardGuard } from "@/components/ClipboardGuard";
 import { GlobalNav } from "@/components/GlobalNav";
-import { Inter } from "next/font/google";
 
-const inter = Inter({ subsets: ["latin"] });
+const blinker = Blinker({
+  subsets: ["latin"],
+  weight: ["400", "600", "700", "900"],
+  display: "swap",
+  variable: "--font-blinker",
+});
 
 export const metadata: Metadata = {
   title: "Scalextric GP",
@@ -17,8 +22,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="dark">
-      <body className={`${inter.className} bg-neutral-950 text-white min-h-screen flex flex-col`}>
+    <html lang="es" className={`${blinker.variable} dark font-sans`}>
+      <body className="bg-neutral-950 min-h-screen flex flex-col">
+        <ClipboardGuard />
         <GlobalNav />
         <main className="flex-1 pt-14">
           {children}

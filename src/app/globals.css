@@ -1,15 +1,33 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@layer base {
+  html {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :read-write {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  a[href]:not([aria-disabled="true"]),
+  :is(button, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="color"], [type="file"])):enabled:not([aria-disabled="true"]),
+  input[type="file"]:enabled:not([aria-disabled="true"])::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 :root {
   --background: 0 0% 3.9%;
-  --foreground: 0 0% 98%;
+  --foreground: 0 0% 96.1%;
   
   --card: 0 0% 3.9%;
-  --card-foreground: 0 0% 98%;
+  --card-foreground: 0 0% 96.1%;
   
   --popover: 0 0% 3.9%;
-  --popover-foreground: 0 0% 98%;
+  --popover-foreground: 0 0% 96.1%;
   
   --primary: 0 0% 98%;
   --primary-foreground: 0 0% 9%;
@@ -34,6 +52,9 @@
 }
 
 @theme inline {
+  --font-sans: var(--font-blinker);
+  --font-mono: var(--font-blinker);
+
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   
@@ -83,5 +104,4 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

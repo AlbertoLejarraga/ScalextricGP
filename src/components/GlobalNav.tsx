@@ -35,7 +35,7 @@ export function GlobalNav() {
                             <Trophy className="w-4 h-4 text-white" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="font-black text-xl tracking-tighter italic bg-gradient-to-r from-white to-neutral-400 bg-clip-text text-transparent pr-1">
+                            <span className="font-bold text-xl sm:text-2xl italic bg-gradient-to-r from-white to-neutral-400 bg-clip-text text-transparent drop-shadow-[0_1px_2px_#0008] pr-1">
                                 SCALEXTRIC GP
                             </span>
                             {/* Optional: We could fetch name here if we had a client-side context or lightweight fetch. 
@@ -63,7 +63,7 @@ export function GlobalNav() {
                             {time || '--:--:--'}
                         </span>
                     </div>
-                    <div className="text-[10px] font-bold text-neutral-600 tracking-[0.3em] mt-0.5 uppercase">Race Control Time</div>
+                    <div className="text-[10px] font-bold text-neutral-400 tracking-[0.3em] mt-0.5 uppercase">Race Control Time</div>
                 </div>
 
                 {/* Right: Nav Links */}
@@ -104,7 +104,7 @@ function CompetitionNameDisplay({ id }: { id: string }) {
 
     if (!name) return null
     return (
-        <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+        <span className="text-[10px] uppercase font-bold text-neutral-100 tracking-wider">
             {name}
         </span>
     )
@@ -116,7 +116,7 @@ function NavLink({ href, active, icon, label }: { href: string, active: boolean,
             href={href}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${active
                 ? 'bg-white/10 text-white'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                : 'text-neutral-400 hover:text-neutral-100 hover:bg-white/5'
                 }`}
         >
             {icon}
