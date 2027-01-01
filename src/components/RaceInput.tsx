@@ -150,8 +150,8 @@ export function RaceInput({
                                             </div>
                                         )}
                                         <div
-                                            className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center font-bold ${
-                                                isWide ? 'w-5 h-5 text-[9px]' : 'w-8 h-8 text-xs'
+                                            className={`absolute -bottom-1 -right-1 rounded border border-neutral-900 shadow-md flex items-center justify-center px-1 font-bold leading-none ${
+                                                isWide ? 'min-w-6 h-6 text-sm' : 'min-w-8 h-8 text-lg'
                                             } ${getContrastYIQ(p.team.color)}`}
                                             style={{ backgroundColor: p.team.color }}
                                         >
@@ -199,18 +199,21 @@ export function RaceInput({
                                     </div>
 
                                     <div className="flex items-center gap-1 w-full">
-                                        <div
-                                            className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${
-                                                isWide ? 'h-7' : 'h-10 p-1'
+                                        <button
+                                            type="button"
+                                            aria-label="Punto extra (+1)"
+                                            aria-pressed={!!extraPoints[p.player.id]}
+                                            title="Punto extra"
+                                            className={`flex-1 flex items-center justify-center rounded border font-bold leading-none transition-all cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-400 ${
+                                                isWide ? 'h-7 text-xl' : 'h-10 text-2xl'
                                             } ${extraPoints[p.player.id]
                                                 ? 'bg-yellow-500/20 border-yellow-500/50 text-yellow-500'
                                                 : 'bg-neutral-800/40 border-neutral-700 text-neutral-400 hover:border-neutral-500'
                                             }`}
                                             onClick={() => setExtraPoints(prev => ({ ...prev, [p.player.id]: !prev[p.player.id] }))}
                                         >
-                                            <span className="text-[7px] font-black uppercase leading-none">Punto</span>
-                                            <span className="text-[8px] font-black uppercase leading-none">Extra</span>
-                                        </div>
+                                            +1
+                                        </button>
 
                                         <div
                                             className={`flex-1 flex flex-col items-center justify-center rounded border transition-all cursor-pointer select-none ${

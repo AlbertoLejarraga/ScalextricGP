@@ -73,7 +73,7 @@ export function PlayerLeaderboard({
                                                             <button
                                                                 type="button"
                                                                 data-pilot-card-trigger=""
-                                                                className="cursor-pointer text-sm font-bold text-neutral-100 truncate max-w-[140px] sm:max-w-none uppercase tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400"
+                                                                className="cursor-pointer text-lg font-bold text-neutral-100 truncate max-w-[140px] sm:max-w-none uppercase tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400"
                                                             >
                                                                 {s.player_name}
                                                             </button>

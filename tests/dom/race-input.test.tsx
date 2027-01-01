@@ -53,6 +53,10 @@ function driverControls(name: string) {
     return within(card)
 }
 
+function extraPointButton(name: string) {
+    return driverControls(name).getByRole('button', { name: 'Punto extra (+1)' })
+}
+
 async function selectRank(user: ReturnType<typeof userEvent.setup>, name: string, rank: number) {
     await user.click(driverControls(name).getByRole('combobox'))
     await user.click(await screen.findByRole('option', { name: `${rank}º LUGAR` }))
@@ -114,9 +118,12 @@ test('submits unique ranks for all drivers with a toggled extra point and only t
     await selectRank(user, 'Cora', 4)
     await selectRank(user, 'Dani', 2)
 
-    await user.click(driverControls('Ada').getByText('Extra'))
-    await user.click(driverControls('Bea').getByText('Extra'))
-    await user.click(driverControls('Bea').getByText('Extra'))
+    expect(extraPointButton('Ada')).toHaveTextContent(/^\+1$/)
+    await user.click(extraPointButton('Ada'))
+    expect(extraPointButton('Ada')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(extraPointButton('Bea'))
+    await user.click(extraPointButton('Bea'))
+    expect(extraPointButton('Bea')).toHaveAttribute('aria-pressed', 'false')
     await user.click(driverControls('Ada').getByText('Rápida'))
     await user.click(driverControls('Bea').getByText('Rápida'))
     await user.click(confirmResults())
@@ -181,7 +188,7 @@ test('resets ranks, bonuses and saving when the same drivers move to a new race'
 
     await selectRank(user, 'Ada', 1)
     await selectRank(user, 'Bea', 2)
-    await user.click(driverControls('Ada').getByText('Extra'))
+    await user.click(extraPointButton('Ada'))
     await user.click(driverControls('Bea').getByText('Rápida'))
     await user.click(confirmResults())
     expect(screen.getByRole('button', { name: 'GUARDANDO...' })).toBeDisabled()
@@ -195,6 +202,7 @@ test('resets ranks, bonuses and saving when the same drivers move to a new race'
     expect(confirmResults()).toBeEnabled()
     for (const name of driverNames) {
         expect(driverControls(name).getByRole('combobox')).toHaveTextContent('POSICIÓN')
+        expect(extraPointButton(name)).toHaveAttribute('aria-pressed', 'false')
     }
 
     await act(async () => firstSave.resolve({ success: true }))
