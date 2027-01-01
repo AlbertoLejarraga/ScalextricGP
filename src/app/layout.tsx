@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Blinker } from "next/font/google";
 import "./globals.css";
+import { ClipboardGuard } from "@/components/ClipboardGuard";
 import { GlobalNav } from "@/components/GlobalNav";
 
 const blinker = Blinker({
@@ -23,6 +24,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${blinker.variable} dark font-sans`}>
       <body className="bg-neutral-950 min-h-screen flex flex-col">
+        <ClipboardGuard />
         <GlobalNav />
         <main className="flex-1 pt-14">
           {children}

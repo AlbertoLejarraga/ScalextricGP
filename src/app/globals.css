@@ -2,6 +2,16 @@
 @import "tw-animate-css";
 
 @layer base {
+  html {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :read-write {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   a[href]:not([aria-disabled="true"]),
   :is(button, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="color"], [type="file"])):enabled:not([aria-disabled="true"]),
   input[type="file"]:enabled:not([aria-disabled="true"])::file-selector-button {
