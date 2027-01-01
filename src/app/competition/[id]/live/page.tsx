@@ -12,7 +12,7 @@ import { AddRoundButton } from "@/components/AddRoundButton";
 import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Users } from "lucide-react";
+import { Trophy } from "lucide-react";
 
 async function getCompetitionState(id: string) {
     const supabase = await createClient();
@@ -115,10 +115,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                         {/* 2. Tres columnas inferiores sin scroll general */}
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                             {/* A la izquierda: Clasificación de Escuderías (3/12) */}
-                            <div className="lg:col-span-3 space-y-1.5">
-                                <h2 className="text-sm leading-4 font-semibold flex items-center gap-1.5 text-blue-400 uppercase tracking-wide">
-                                    <Trophy className="w-3.5 h-3.5" /> Escuderías
-                                </h2>
+                            <div className="lg:col-span-3">
                                 <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
                             </div>
 
@@ -135,10 +132,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             </div>
 
                             {/* A la derecha: Clasificación de Pilotos con scroll interno (3/12) */}
-                            <div className="lg:col-span-3 space-y-1.5">
-                                <h2 className="text-sm leading-4 font-semibold flex items-center gap-1.5 text-purple-400 uppercase tracking-wide">
-                                    <Users className="w-3.5 h-3.5" /> Pilotos
-                                </h2>
+                            <div className="lg:col-span-3">
                                 <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} compact={true} />
                             </div>
                         </div>
@@ -148,12 +142,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-x-6 gap-y-4">
                         {/* LEFT COLUMN: TEAM STANDINGS + UP NEXT (3/12) */}
                         <div className="xl:col-span-3 order-2 xl:order-1 space-y-6">
-                            <div className="space-y-2">
-                                <h2 className="text-base leading-5 font-semibold flex items-center gap-2 text-blue-400 uppercase tracking-wide">
-                                    <Trophy className="w-4 h-4" /> Escuderías
-                                </h2>
-                                <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
-                            </div>
+                            <Leaderboard stats={teamStandings} competitionName={compName} competitionDate={compDate} />
 
                             <div className="space-y-2">
                                 {!isFinished && nextRaces.length > 1 ? (
@@ -188,10 +177,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
                         {/* RIGHT COLUMN: PLAYER STANDINGS (3/12) */}
                         <div className="xl:col-span-3 order-3">
-                            <div className="sticky top-20 space-y-2">
-                                <h2 className="text-base leading-5 font-semibold flex items-center gap-2 text-purple-400 uppercase tracking-wide">
-                                    <Users className="w-4 h-4" /> Pilotos
-                                </h2>
+                            <div className="sticky top-20">
                                 <PlayerLeaderboard stats={playerStandings} teams={teams} competitionName={compName} competitionDate={compDate} />
                             </div>
                         </div>

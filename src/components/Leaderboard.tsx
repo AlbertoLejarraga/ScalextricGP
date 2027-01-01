@@ -6,9 +6,14 @@ import { LeaderboardStoryDialog } from "./LeaderboardStory";
 export function Leaderboard({ stats, competitionName, competitionDate }: { stats: TeamStats[], competitionName?: string, competitionDate?: string }) {
     return (
         <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
-                <CardTitle className="text-white">Clasificación en Vivo</CardTitle>
-                <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
+            <CardHeader>
+                <h2 className="flex items-center gap-2 text-2xl font-semibold leading-tight uppercase tracking-wide text-blue-400">
+                    <Trophy aria-hidden="true" className="size-5 shrink-0" /> Escuderías
+                </h2>
+                <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-white">Clasificación</CardTitle>
+                    <LeaderboardStoryDialog stats={stats} type="teams" competitionName={competitionName} competitionDate={competitionDate} />
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>

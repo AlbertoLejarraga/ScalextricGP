@@ -22,9 +22,14 @@ export function PlayerLeaderboard({
     const teamsById = new Map(teams.map(({ id, name, color }) => [id, { name, color: color ?? '#ffffff' }]));
     return (
         <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader className={`flex-row items-center justify-between gap-2 space-y-0 ${compact ? "py-2.5 px-4" : ""}`}>
-                <CardTitle className={`text-white ${compact ? "leading-4" : ""}`}>Pilotos</CardTitle>
-                <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />
+            <CardHeader className={compact ? "py-2.5 px-4" : ""}>
+                <h2 className="flex items-center gap-2 text-2xl font-semibold leading-tight uppercase tracking-wide text-purple-400">
+                    <Users aria-hidden="true" className="size-5 shrink-0" /> Pilotos
+                </h2>
+                <div className="flex items-center justify-between gap-2">
+                    <CardTitle className={`text-white ${compact ? "leading-4" : ""}`}>Clasificación</CardTitle>
+                    <LeaderboardStoryDialog stats={stats} type="pilots" competitionName={competitionName} competitionDate={competitionDate} />
+                </div>
             </CardHeader>
             <CardContent className={compact ? "p-3 pt-0" : ""}>
                 <div className={`overflow-y-auto custom-scrollbar ${compact ? "max-h-[290px]" : "max-h-[600px]"}`}>
