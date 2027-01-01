@@ -1,0 +1,15 @@
+.avatar {
+    mask-image: linear-gradient(
+        to bottom,
+        black 80%,
+        rgb(0 0 0 / 84%) 85%,
+        rgb(0 0 0 / 50%) 90%,
+        rgb(0 0 0 / 16%) 95%,
+        transparent
+    );
+}
+
+.teamName {
+    color: var(--color-slate-200);
+    color: color-mix(in srgb, var(--team-color, white) 36%, white);
+}

@@ -75,9 +75,9 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-test.each([false, true])('shows driver identity without totals in wide mode %s', (isWideMode) => {
+test.each([false, true])('shows the driver name, car and result controls in order in wide mode %s', (isWideMode) => {
     const [ada, bea] = participantsFor(raceId, driverNames)
-    const { container } = render(
+    render(
         <RaceInput
             raceId={raceId}
             raceIndex={1}
@@ -94,19 +94,56 @@ test.each([false, true])('shows driver identity without totals in wide mode %s',
         />,
     )
 
-    const photo = driverControls('Ada').getByRole('img', { name: 'Ada' })
-    const profile = driverControls('Ada').getByRole('link', { name: 'ADA' })
+    const adaCard = driverControls('Ada')
+    const photo = adaCard.getByRole('img', { name: 'Ada' })
+    const media = photo.parentElement
+    const car = media?.nextElementSibling
+    const profile = adaCard.getByRole('link', { name: 'ADA' })
+    const teamName = adaCard.getByText('Red')
+    const bib = adaCard.getByText('1')
+    const rank = adaCard.getByRole('combobox')
+    const heading = screen.getByRole('heading', { name: 'CARRERA 1' })
+
+    expect(screen.getByText('EN VIVO').compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByText(/Introduce el orden de llegada|Asigna posición de llegada/)).not.toBeInTheDocument()
     expect(photo).toHaveAttribute('src', '/ada.png')
     expect(profile).toHaveAttribute('href', '/stats/global-ada')
-    expect(screen.getByText('Red').compareDocumentPosition(photo)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(photo.compareDocumentPosition(profile)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(driverControls('Ada').getByTitle('¡3+ victorias seguidas!')).toBeVisible()
-    expect(driverControls('Ada').queryByText('7')).not.toBeInTheDocument()
+    expect(profile).toHaveAttribute('target', '_blank')
+    expect(teamName.parentElement).toBe(bib.parentElement)
+    expect(media).toContainElement(teamName)
+    expect(media).toContainElement(profile)
+    expect(profile.parentElement).toHaveClass('text-center')
+    expect(car).toHaveClass('lucide-car-front', isWideMode ? 'size-7' : 'size-9')
+    expect(car).toHaveAttribute('aria-hidden', 'true')
+    expect(media).not.toContainElement(rank)
+    expect(car?.compareDocumentPosition(rank)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(rank.compareDocumentPosition(extraPointButton('Ada'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(extraPointButton('Ada').compareDocumentPosition(adaCard.getByText('Rápida'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(adaCard.getByTitle('¡3+ victorias seguidas!')).toBeVisible()
+    expect(adaCard.queryByText('7')).not.toBeInTheDocument()
     expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
 
-    expect(driverControls('Bea').queryByRole('img')).not.toBeInTheDocument()
-    expect(container.querySelector('svg.lucide-user-round')).toHaveAttribute('aria-hidden', 'true')
-    expect(driverControls('Bea').getAllByText('2')).toHaveLength(1)
+    const beaCard = driverControls('Bea')
+    const beaName = beaCard.getByText('BEA')
+    const beaMedia = beaName.parentElement?.parentElement
+    expect(beaCard.queryByRole('img')).not.toBeInTheDocument()
+    expect(beaCard.queryByRole('link')).not.toBeInTheDocument()
+    expect(beaMedia?.querySelector('svg.lucide-user-round')).toHaveAttribute('aria-hidden', 'true')
+    expect(beaMedia?.nextElementSibling).toHaveClass('lucide-car-front')
+    expect(beaCard.getAllByText('2')).toHaveLength(1)
+})
+
+test.each([6, 8])('keeps all %s drivers and their rank selectors in race order', (count) => {
+    const names = Array.from({ length: count }, (_, index) => `Driver${index + 1}WithALongUnbrokenName`)
+    const longTeam = 'TeamWithALongUnbrokenName'
+    const participants = participantsFor(raceId, names).map((participant) => ({
+        ...participant,
+        team: { ...participant.team, name: longTeam },
+    }))
+    render(<RaceInput raceId={raceId} raceIndex={1} participants={participants} />)
+
+    expect(screen.getAllByRole('combobox')).toEqual(names.map(name => driverControls(name).getByRole('combobox')))
+    expect(screen.getAllByText(longTeam)).toHaveLength(count)
 })
 
 test('submits unique ranks for all drivers with a toggled extra point and only the last fastest lap', async () => {
