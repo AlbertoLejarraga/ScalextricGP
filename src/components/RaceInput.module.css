@@ -42,6 +42,7 @@
 
 .raceContent {
     padding: 0.5rem 0.75rem 0.75rem;
+    container: race-results / inline-size;
 }
 
 .help {
@@ -60,15 +61,15 @@
 }
 
 .row {
-    --row-height: 2.75rem;
+    --row-height: 3.375rem;
     --segment-slant: -8deg;
     position: relative;
     isolation: isolate;
     display: grid;
     grid-template-columns:
         clamp(1.75rem, 9.5%, 2.75rem)
-        clamp(2.625rem, 16%, 7rem)
-        calc(var(--row-height) + 0.5rem)
+        clamp(3.5rem, 28%, 9rem)
+        clamp(2.375rem, 11%, 3.875rem)
         minmax(0, 1fr)
         auto
         clamp(2.125rem, 10.5%, 3rem)
@@ -112,8 +113,34 @@
 
 .carBay {
     display: grid;
+    position: relative;
+    isolation: isolate;
     min-width: 0;
     place-items: center;
+}
+
+.carButton:not(:disabled) {
+    cursor: pointer;
+}
+
+.carButton:focus-visible {
+    outline: 2px solid #f8fafc;
+    outline-offset: -2px;
+}
+
+.carPreview {
+    width: 100%;
+    height: var(--row-height);
+    filter: drop-shadow(0 0.1rem 0.15rem #080b14b3) drop-shadow(0 0 0.3rem transparent);
+}
+
+.carButton :is(.car, .carPreview) {
+    filter: drop-shadow(0 0.1rem 0.15rem #080b14b3) drop-shadow(0 0 0.3rem transparent);
+    transition: filter 0.2s ease-in-out;
+}
+
+.carButton:is(:hover, :focus-visible):not(:disabled) :is(.car, .carPreview) {
+    filter: drop-shadow(0 0.1rem 0.15rem #080b14b3) drop-shadow(0 0 0.3rem #fffe);
 }
 
 .car,
@@ -240,16 +267,10 @@
 .dragPreview {
     cursor: grabbing;
     margin-inline: 0;
-    animation: lift 120ms ease-in both;
 }
 
 .dragPreview::before {
     box-shadow: 0 0.5rem 1.25rem #02061775, 0 0 0 1px #acd5ff;
-}
-
-@keyframes lift {
-    from { transform: rotate(0); }
-    to { transform: rotate(-2deg); }
 }
 
 .error {
@@ -278,9 +299,28 @@
     background: #324e74;
 }
 
+@container race-results (width < 27rem) {
+    .row {
+        --row-height: 3rem;
+        grid-template-columns:
+            clamp(1.625rem, 8%, 2.25rem)
+            clamp(3.125rem, 21%, 5.5rem)
+            clamp(2rem, 11%, 2.875rem)
+            minmax(0, 1fr)
+            auto
+            clamp(2.125rem, 10.5%, 3rem)
+            clamp(3.375rem, 17%, 5rem);
+    }
+
+    .name {
+        padding-inline: 0.375rem 0.25rem;
+        font-size: clamp(1.125rem, 5cqw, 1.5rem);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .dragPreview {
-        animation: none;
+    .carButton :is(.car, .carPreview) {
+        transition: none;
     }
 
     .overlay {
