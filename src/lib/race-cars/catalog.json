@@ -1,0 +1,50 @@
+[
+    {
+        "id": "rayo-canario-corvette",
+        "nickname": "Rayo Canario",
+        "model": "Chevrolet Corvette",
+        "modelUrl": "/cars/01-rayo-canario-corvette.glb"
+    },
+    {
+        "id": "pantera-rosa-r8",
+        "nickname": "Pantera Rosa",
+        "model": "Audi R8",
+        "modelUrl": "/cars/02-pantera-rosa-r8.glb"
+    },
+    {
+        "id": "tricolor-999-audi",
+        "nickname": "Tricolor 999",
+        "model": "Audi",
+        "modelUrl": "/cars/03-tricolor-999-audi.glb"
+    },
+    {
+        "id": "naranja-mecanica-amg",
+        "nickname": "Naranja Mecánica",
+        "model": "Mercedes-AMG",
+        "modelUrl": "/cars/04-naranja-mecanica-amg.glb"
+    },
+    {
+        "id": "avispa-de-acero-r8",
+        "nickname": "Avispa de Acero",
+        "model": "Audi R8",
+        "modelUrl": "/cars/05-avispa-de-acero-r8.glb"
+    },
+    {
+        "id": "camaleon-neon-amg",
+        "nickname": "Camaleón Neón",
+        "model": "Mercedes-AMG",
+        "modelUrl": "/cars/06-camaleon-neon-amg.glb"
+    },
+    {
+        "id": "diablo-carmesi-amg",
+        "nickname": "Diablo Carmesí",
+        "model": "Mercedes-AMG",
+        "modelUrl": "/cars/07-diablo-carmesi-amg.glb"
+    },
+    {
+        "id": "trueno-azul-amg",
+        "nickname": "Trueno Azul",
+        "model": "Mercedes-AMG",
+        "modelUrl": "/cars/08-trueno-azul-amg.glb"
+    }
+]
