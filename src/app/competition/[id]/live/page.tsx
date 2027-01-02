@@ -1,6 +1,7 @@
 import { getNextRaces } from "@/actions/race";
 import { createClient } from "@/lib/supabase";
 import { calculateTeamStandings, calculatePlayerStandings } from "@/lib/logic/scoring";
+import { buildStartingGrid } from "@/lib/logic/starting-grid";
 import { RaceInput } from "@/components/RaceInput";
 import { Leaderboard } from "@/components/Leaderboard";
 import { PlayerLeaderboard } from "@/components/PlayerLeaderboard";
@@ -121,6 +122,7 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                                     raceId={currentRace.id}
                                     competitionId={id}
                                     participants={currentRace.race_participants}
+                                    startingGridIds={buildStartingGrid(currentRace, currentRace.race_participants, races, participants)}
                                     raceIndex={currentRace.order_index}
                                     playerStats={playerStandings}
                                     previousRace={previousRace}

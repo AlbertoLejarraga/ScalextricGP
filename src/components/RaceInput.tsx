@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { CarPreview } from '@/components/race-cars/CarPreview'
 import { CarWheel } from '@/components/race-cars/CarWheel'
+import { participantsInLaneOrder } from '@/lib/logic/starting-grid'
 import type { RaceCarInput } from '@/lib/race-cars/assignments'
 import { getRaceCar, type RaceCar } from '@/lib/race-cars/catalog'
 import { useRaceCars } from '@/lib/race-cars/use-race-cars'
@@ -26,6 +27,7 @@ type RaceInputProps = {
     raceId: string
     competitionId?: string
     participants: Participant[]
+    startingGridIds?: string[]
     raceIndex: number
     playerStats?: PlayerStats[]
     previousRace?: RaceCarInput['previousRace']
@@ -63,13 +65,6 @@ function subscribeToMotion(onChange: () => void) {
 
 function prefersReducedMotion() {
     return window.matchMedia(motionQuery).matches
-}
-
-function initialOrder(participants: Participant[]) {
-    const ordered = participants.every(({ lane }) => Number.isFinite(lane))
-        ? [...participants].sort((a, b) => a.lane! - b.lane!)
-        : participants
-    return ordered.map(({ player_id }) => player_id)
 }
 
 function moveDriver(order: string[], driverId: string, targetId: string) {
@@ -252,8 +247,11 @@ function DraggedDriver({ participant, place, streak, extraPoint, fastestLap, car
     )
 }
 
-function RaceResultForm({ raceId, competitionId, participants, raceIndex, playerStats = [], previousRace }: RaceInputProps) {
-    const startingDrivers = useMemo(() => initialOrder(participants), [participants])
+function RaceResultForm({ raceId, competitionId, participants, startingGridIds, raceIndex, playerStats = [], previousRace }: RaceInputProps) {
+    const startingDrivers = useMemo(
+        () => startingGridIds ?? participantsInLaneOrder(participants).map(({ player_id }) => player_id),
+        [startingGridIds, participants],
+    )
     const [order, setOrder] = useState(startingDrivers)
     const [extraPoints, setExtraPoints] = useState<Record<string, boolean>>({})
     const [fastestLapPlayer, setFastestLapPlayer] = useState<string | null>(null)

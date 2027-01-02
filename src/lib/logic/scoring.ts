@@ -26,6 +26,22 @@ function hasScoredResult(
         && part.result_points != null;
 }
 
+type TeamStandingScore = Pick<TeamStats, 'total_points' | 'wins' | 'seconds' | 'thirds' | 'fourths'>;
+type PlayerStandingScore = Pick<PlayerStats, 'total_points' | 'wins'>;
+
+export function compareTeamStandings(a: TeamStandingScore, b: TeamStandingScore): number {
+    if (b.total_points !== a.total_points) return b.total_points - a.total_points;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.seconds !== a.seconds) return b.seconds - a.seconds;
+    if (b.thirds !== a.thirds) return b.thirds - a.thirds;
+    return b.fourths - a.fourths;
+}
+
+export function comparePlayerStandings(a: PlayerStandingScore, b: PlayerStandingScore): number {
+    if (b.total_points !== a.total_points) return b.total_points - a.total_points;
+    return (b.wins ?? 0) - (a.wins ?? 0);
+}
+
 /**
  * Recalculates the full team standings from raw race results.
  * This ensures "Rankings should always be recalculated... never stored".
@@ -76,18 +92,7 @@ export function calculateTeamStandings(
     const sortedStats = Array.from(statsMap.values(), ({ stat, scoredRaceIds }) => {
         stat.average_points = scoredRaceIds.size > 0 ? stat.total_points / scoredRaceIds.size : 0;
         return stat;
-    }).sort((a, b) => {
-        // 1. Total Points
-        if (b.total_points !== a.total_points) return b.total_points - a.total_points;
-        // 2. Wins
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        // 3. Seconds
-        if (b.seconds !== a.seconds) return b.seconds - a.seconds;
-        // 4. Thirds
-        if (b.thirds !== a.thirds) return b.thirds - a.thirds;
-        // 5. Fourths
-        return b.fourths - a.fourths;
-    });
+    }).sort(compareTeamStandings);
 
     // Assign Rank
     sortedStats.forEach((stat, index) => {
@@ -159,8 +164,5 @@ export function calculatePlayerStandings(
     }
 
     // Sort
-    return Array.from(statsMap.values()).sort((a, b) => {
-        if (b.total_points !== a.total_points) return b.total_points - a.total_points;
-        return b.wins - a.wins;
-    });
+    return Array.from(statsMap.values()).sort(comparePlayerStandings);
 }
