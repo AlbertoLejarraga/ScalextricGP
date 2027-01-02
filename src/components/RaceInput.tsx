@@ -129,7 +129,7 @@ function DriverDetails({ participant, streak, car, openCar, carPickerOpen, disab
                     aria-label={`Coche de ${player.name}: ${car?.nickname ?? 'sin asignar'}`}
                     aria-haspopup="dialog"
                     aria-expanded={carPickerOpen}
-                    title={car?.nickname ?? 'Elegir coche'}
+                    title={car ? undefined : 'Elegir coche'}
                     disabled={disabled}
                     onClick={event => openCar(event.currentTarget)}
                 >

@@ -50,10 +50,19 @@ function WheelChoice({ sector: { car, labelPosition }, clipId, selected, owner, 
                 onKeyDown={onKeyDown}
                 onClick={onClick}
             />
-            <span aria-hidden="true" className={styles.option} style={labelPosition}>
-                <CarPreview car={car} className={styles.preview} mode="wheel" pointerTarget={pointerTarget} />
-                <span className={styles.nickname}>{car.nickname}</span>
-                <span className={styles.model}>{car.model}</span>
+            <span className={styles.option} style={labelPosition}>
+                <CarPreview
+                    car={car}
+                    className={styles.preview}
+                    mode="wheel"
+                    pointerTarget={pointerTarget}
+                    renderLabels={ready => (
+                        <>
+                            <span aria-hidden="true" className={styles.nickname} style={{ visibility: ready ? undefined : 'hidden' }}>{car.nickname}</span>
+                            <span aria-hidden="true" className={styles.model} style={{ visibility: ready ? undefined : 'hidden' }}>{car.model}</span>
+                        </>
+                    )}
+                />
             </span>
         </div>
     )

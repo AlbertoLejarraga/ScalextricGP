@@ -1,6 +1,6 @@
 import {
-    Box3, DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera,
-    Scene, Texture, Vector3, WebGLRenderer, type BufferGeometry, type Material,
+    Box3, DirectionalLight, Group, HemisphereLight, Line, LoadingManager, Mesh, OrthographicCamera,
+    Points, Scene, Texture, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createWheelMotion } from './car-preview-motion'
@@ -16,13 +16,24 @@ const frameInterval = 1000 / 24
 const maxDrawsPerTick = 2
 const drawBudgetMs = 7
 const maxConcurrentLoads = 2
+const loadTimeoutMs = 20_000
 export type CarPreviewMode = keyof typeof frames
+export type CarPreviewStatus = 'loading' | 'ready' | 'error'
 
 function frameCar(model: Group) {
+    let hasMesh = false
+    model.traverseVisible(object => {
+        if (!(object instanceof Mesh)) return
+        const { geometry } = object
+        const vertices = geometry.getAttribute('position')?.count ?? 0
+        if (vertices >= 3 && Math.min(geometry.index?.count ?? vertices, geometry.drawRange.count) >= 3) hasMesh = true
+    })
+    if (!hasMesh) return
+
     const bounds = new Box3().setFromObject(model)
     const size = bounds.getSize(new Vector3())
     const length = Math.max(size.x, size.y, size.z)
-    if (!(length > 0) || !Number.isFinite(length)) return
+    if (!(Math.max(size.x, size.y) > 0) || !Number.isFinite(length)) return
 
     const centered = new Group()
     centered.add(model)
@@ -52,7 +63,7 @@ function disposeModel(model: Group) {
     const textures = new Set<Texture>()
     const bitmaps = new Set<ImageBitmap>()
     model.traverse(object => {
-        if (!(object instanceof Mesh)) return
+        if (!(object instanceof Mesh || object instanceof Line || object instanceof Points)) return
         geometries.add(object.geometry)
         for (const material of [object.material].flat()) materials.add(material)
     })
@@ -74,22 +85,42 @@ type Asset = NonNullable<ReturnType<typeof frameCar>>
 type Target = {
     mode: CarPreviewMode
     ctx: CanvasRenderingContext2D
-    status: (ready: boolean) => void
+    status: (status: CarPreviewStatus) => void
+    reported: CarPreviewStatus
     motion?: ReturnType<typeof createWheelMotion>
     visible: boolean
     ready: boolean
+    failed?: boolean
+    canvasLost?: boolean
     lastFrame?: number
     asset?: Asset
     unbindPointer?: () => void
+    unbindCanvas?: () => void
 }
 
 type Load = {
     url: string
     targets: Set<Target>
-    controller?: AbortController
-    parsing?: boolean
+    cancel?: () => void
     failed?: boolean
     asset?: Asset
+}
+
+function bestEffort(cleanup: () => void) {
+    try { cleanup() } catch {}
+}
+
+function releaseRenderer(renderer: WebGLRenderer) {
+    bestEffort(() => renderer.dispose())
+    bestEffort(() => renderer.forceContextLoss())
+}
+
+function hasVisiblePixels(ctx: CanvasRenderingContext2D, width: number, height: number) {
+    const { data } = ctx.getImageData(0, 0, width, height)
+    for (let alpha = 3; alpha < data.length; alpha += 4) {
+        if (data[alpha] !== 0) return true
+    }
+    return false
 }
 
 function createPreviewHost(renderer: WebGLRenderer) {
@@ -104,13 +135,13 @@ function createPreviewHost(renderer: WebGLRenderer) {
     const media = window.matchMedia?.(motionQuery)
     const targets = new Map<HTMLCanvasElement, Target>()
     const loads = new Map<string, Load>()
-    const loader = new GLTFLoader()
     let pending = 0
     let raf: number | undefined
     let cursor = 0
     let stopped = false
-    let contextLost = false
-    const observer = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(entries => {
+    let contextLost = context.isContextLost()
+    let shaderFailed = false
+    const observer = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(guardHost((entries: IntersectionObserverEntry[]) => {
         for (const entry of entries) {
             const target = targets.get(entry.target as HTMLCanvasElement)
             if (!target || target.visible === entry.isIntersecting) continue
@@ -118,19 +149,52 @@ function createPreviewHost(renderer: WebGLRenderer) {
             target.lastFrame = undefined
         }
         schedule()
-    })
+    }))
+
+    function guardHost<Args extends unknown[]>(callback: (...args: Args) => void) {
+        return (...args: Args) => {
+            if (stopped) return
+            try { callback(...args) } catch { stop(true) }
+        }
+    }
+
+    function report(target: Target, status: CarPreviewStatus) {
+        if (target.reported === status) return
+        target.reported = status
+        target.status(status)
+    }
+
+    function failTarget(target: Target) {
+        target.failed = true
+        target.ready = false
+        report(target, 'error')
+    }
+
+    function discardAsset(asset: Asset) {
+        const load = Array.from(loads.values()).find(candidate => candidate.asset === asset)
+        if (!load) return
+        load.asset = undefined
+        load.failed = true
+        load.targets.forEach(target => {
+            target.asset = undefined
+            target.ready = false
+            target.lastFrame = undefined
+            report(target, 'error')
+        })
+        bestEffort(() => disposeModel(asset.model))
+    }
 
     function animates(target: Target) {
         return !!target.motion && !media?.matches
     }
 
     function needsFrame(target: Target) {
-        return !!target.asset && target.visible && (!target.ready || animates(target))
+        return !!target.asset && !target.failed && !target.canvasLost && target.visible && (!target.ready || animates(target))
     }
 
     function schedule() {
         if (!stopped && !contextLost && !document.hidden && Array.from(targets.values()).some(needsFrame)) {
-            raf ??= requestAnimationFrame(draw)
+            raf ??= requestAnimationFrame(drawFrame)
         } else if (raf !== undefined) {
             cancelAnimationFrame(raf)
             raf = undefined
@@ -139,7 +203,7 @@ function createPreviewHost(renderer: WebGLRenderer) {
 
     function draw(time: number) {
         raf = undefined
-        if (stopped || document.hidden) return
+        if (contextLost || document.hidden) return
         if (context.isContextLost()) {
             contextUnavailable()
             return
@@ -155,38 +219,75 @@ function createPreviewHost(renderer: WebGLRenderer) {
             const elapsed = lastFrame === undefined ? 0 : time - lastFrame
             if (target.ready && lastFrame !== undefined && elapsed < frameInterval) continue
 
-            try {
-                const frame = frames[mode]
-                const staticCopy = mode === 'row' && active.find(other =>
-                    other !== target && other.mode === 'row' && other.ready && other.asset === asset,
-                )
-                ctx.clearRect(0, 0, frame.width, frame.height)
-                if (staticCopy) {
+            const frame = frames[mode]
+            if (ctx.isContextLost?.()) {
+                canvasUnavailable(target)
+                continue
+            }
+            const staticCopy = mode === 'row' && active.find(other =>
+                other !== target && other.mode === 'row' && other.ready && other.asset === asset && !other.ctx.isContextLost?.(),
+            )
+            let copied = false
+            if (staticCopy) {
+                bestEffort(() => {
+                    ctx.clearRect(0, 0, frame.width, frame.height)
                     ctx.drawImage(staticCopy.ctx.canvas, 0, 0)
-                } else {
+                    copied = hasVisiblePixels(ctx, frame.width, frame.height)
+                })
+            }
+            if (!copied) {
+                try {
                     if (motion) asset.pivot.quaternion.copy(motion.advance(media?.matches ? 0 : Math.min(elapsed, 150) / 1000))
                     else asset.pivot.quaternion.identity()
+                } catch {
+                    failTarget(target)
+                    continue
+                }
+                shaderFailed = false
+                try {
                     scene.add(asset.pivot)
                     renderer.render(scene, asset.cameras[mode])
+                } catch (error) {
                     if (context.isContextLost()) {
                         contextUnavailable()
                         return
                     }
+                    if (!shaderFailed) throw error
+                } finally {
+                    scene.remove(asset.pivot)
+                }
+                if (context.isContextLost()) {
+                    contextUnavailable()
+                    return
+                }
+                if (shaderFailed) {
+                    discardAsset(asset)
+                    if (++painted >= maxDrawsPerTick || performance.now() - start >= drawBudgetMs) break
+                    continue
+                }
+            }
+            if (contextLost || stopped) return
+
+            try {
+                if (!copied) {
+                    ctx.clearRect(0, 0, frame.width, frame.height)
                     ctx.drawImage(renderer.domElement,
                         (width - frame.width) / 2, (height - frame.height) / 2, frame.width, frame.height,
                         0, 0, frame.width, frame.height)
+                    if (!target.ready && !hasVisiblePixels(ctx, frame.width, frame.height)) {
+                        throw new Error('Empty car preview')
+                    }
                 }
                 target.lastFrame = time
-                if (!target.ready) target.status(target.ready = true)
+                target.ready = true
+                report(target, 'ready')
             } catch {
                 if (context.isContextLost()) {
                     contextUnavailable()
                     return
                 }
-                target.asset = undefined
-                target.status(target.ready = false)
-            } finally {
-                scene.remove(asset.pivot)
+                if (ctx.isContextLost?.()) canvasUnavailable(target)
+                else failTarget(target)
             }
             if (++painted >= maxDrawsPerTick || performance.now() - start >= drawBudgetMs) break
         }
@@ -215,44 +316,79 @@ function createPreviewHost(renderer: WebGLRenderer) {
         contextLost = true
         targets.forEach(target => {
             target.lastFrame = undefined
-            if (target.ready) target.status(target.ready = false)
+            target.ready = false
+            report(target, 'error')
         })
         schedule()
     }
 
     function contextRestored() {
+        if (context.isContextLost()) return
         contextLost = false
+        shaderFailed = false
         schedule()
     }
 
-    function stop() {
+    function canvasUnavailable(target: Target) {
+        target.canvasLost = true
+        target.ready = false
+        target.lastFrame = undefined
+        report(target, 'error')
+    }
+
+    function stop(failed = false, release = true) {
         if (stopped) return
         stopped = true
-        schedule()
-        media?.removeEventListener('change', motionChanged)
-        document.removeEventListener('visibilitychange', visibilityChanged)
-        renderer.domElement.removeEventListener('webglcontextlost', contextUnavailable)
-        renderer.domElement.removeEventListener('webglcontextrestored', contextRestored)
-        observer?.disconnect()
+        if (host === api) host = undefined
+        bestEffort(schedule)
+        bestEffort(() => media?.removeEventListener('change', onMotionChange))
+        bestEffort(() => document.removeEventListener('visibilitychange', onVisibilityChange))
+        bestEffort(() => renderer.domElement.removeEventListener('webglcontextlost', onContextLoss))
+        bestEffort(() => renderer.domElement.removeEventListener('webglcontextrestored', onContextRestore))
+        bestEffort(() => observer?.disconnect())
         loads.forEach(load => {
-            load.controller?.abort()
-            if (load.asset) disposeModel(load.asset.model)
+            bestEffort(() => load.cancel?.())
+            const asset = load.asset
+            if (asset) bestEffort(() => disposeModel(asset.model))
             load.asset = undefined
             load.targets.clear()
         })
         loads.clear()
         targets.forEach(target => {
-            target.unbindPointer?.()
+            bestEffort(() => target.unbindPointer?.())
+            bestEffort(() => target.unbindCanvas?.())
             target.asset = undefined
-            target.status(false)
+            if (failed) bestEffort(() => report(target, 'error'))
         })
         targets.clear()
-        renderer.dispose()
-        renderer.forceContextLoss()
-        if (host === api) host = undefined
+        if (release) releaseRenderer(renderer)
     }
 
-    async function fetchAsset(load: Load, controller: AbortController) {
+    async function fetchAsset(load: Load) {
+        const controller = new AbortController()
+        let manager: LoadingManager | undefined
+        let finished = false
+        const timeout = window.setTimeout(cancel, loadTimeoutMs)
+        load.cancel = cancel
+
+        function finish() {
+            if (finished) return
+            finished = true
+            window.clearTimeout(timeout)
+            load.cancel = undefined
+            load.failed = !load.asset
+            if (load.failed) load.targets.forEach(target => bestEffort(() => report(target, 'error')))
+            if (!load.targets.size && loads.get(load.url) === load) loads.delete(load.url)
+            pending--
+            pumpLoads()
+        }
+
+        function cancel() {
+            bestEffort(() => controller.abort())
+            bestEffort(() => manager?.abort())
+            finish()
+        }
+
         try {
             const url = new URL(load.url, document.baseURI)
             const response = await fetch(url, { signal: controller.signal })
@@ -260,25 +396,24 @@ function createPreviewHost(renderer: WebGLRenderer) {
             const data = await response.arrayBuffer()
             if (controller.signal.aborted) return
 
-            load.parsing = true
-            const { scene: model } = await loader.parseAsync(data, new URL('.', url).href)
+            let subresourceFailed = false
+            manager = new LoadingManager()
+            manager.onError = () => { subresourceFailed = true }
+            const { scene: model } = await new GLTFLoader(manager).parseAsync(data, new URL('.', url).href)
+            let accepted = false
             try {
-                if (stopped || !load.targets.size) return
+                if (subresourceFailed || controller.signal.aborted || stopped || !load.targets.size) return
                 load.asset = frameCar(model)
+                accepted = !!load.asset
             } finally {
-                if (!load.asset) disposeModel(model)
+                if (!accepted) disposeModel(model)
             }
             load.targets.forEach(target => { target.asset = load.asset })
-            schedule()
+            scheduleFrames()
         } catch {
-            // The icon remains visible when an asset cannot be fetched or decoded.
+            return
         } finally {
-            load.controller = undefined
-            load.parsing = false
-            load.failed = !load.asset
-            if (!load.targets.size && loads.get(load.url) === load) loads.delete(load.url)
-            pending--
-            pump()
+            finish()
         }
     }
 
@@ -286,109 +421,163 @@ function createPreviewHost(renderer: WebGLRenderer) {
         if (stopped) return
         for (const load of loads.values()) {
             if (pending >= maxConcurrentLoads) break
-            if (load.controller || load.asset || load.failed) continue
-            const controller = new AbortController()
-            load.controller = controller
+            if (load.cancel || load.asset || load.failed) continue
             pending++
-            void fetchAsset(load, controller)
+            void fetchAsset(load)
         }
+    }
+
+    const drawFrame = guardHost(draw)
+    const scheduleFrames = guardHost(schedule)
+    const pumpLoads = guardHost(pump)
+    const onVisibilityChange = guardHost(visibilityChanged)
+    const onMotionChange = guardHost(motionChanged)
+    const onContextLoss = guardHost((event: Event) => {
+        event.preventDefault()
+        contextUnavailable()
+    })
+    const onContextRestore = guardHost(contextRestored)
+
+    function bindCanvas(canvas: HTMLCanvasElement, target: Target) {
+        const lost = guardHost(() => {
+            canvasUnavailable(target)
+            schedule()
+        })
+        const restored = guardHost(() => {
+            target.canvasLost = false
+            schedule()
+        })
+        target.unbindCanvas = () => {
+            canvas.removeEventListener('contextlost', lost)
+            canvas.removeEventListener('contextrestored', restored)
+        }
+        canvas.addEventListener('contextlost', lost)
+        canvas.addEventListener('contextrestored', restored)
+    }
+
+    function bindPointer(sector: HTMLButtonElement, canvas: HTMLCanvasElement, target: Target, motion: NonNullable<Target['motion']>) {
+        const point = (event: PointerEvent, start: boolean) => {
+            if (event.pointerType === 'touch' || media?.matches) return
+            const { left, top, width, height } = canvas.getBoundingClientRect()
+            const radius = Math.min(width, height) * 0.45
+            if (radius > 0) motion.point(
+                (event.clientX - left - width / 2) / radius,
+                (top + height / 2 - event.clientY) / radius,
+                start,
+            )
+        }
+        const pointer = <Args extends unknown[]>(callback: (...args: Args) => void) => guardHost((...args: Args) => {
+            if (contextLost || target.failed || target.canvasLost) return
+            try { callback(...args) } catch {
+                failTarget(target)
+                schedule()
+            }
+        })
+        const enter = pointer((event: PointerEvent) => point(event, true))
+        const move = pointer((event: PointerEvent) => point(event, false))
+        const leave = pointer(() => motion.leave())
+        target.unbindPointer = () => {
+            sector.removeEventListener('pointerenter', enter)
+            sector.removeEventListener('pointermove', move)
+            sector.removeEventListener('pointerleave', leave)
+            sector.removeEventListener('pointercancel', leave)
+        }
+        sector.addEventListener('pointerenter', enter)
+        sector.addEventListener('pointermove', move)
+        sector.addEventListener('pointerleave', leave)
+        sector.addEventListener('pointercancel', leave)
     }
 
     const api = {
         attach(url: string, ctx: CanvasRenderingContext2D, mode: CarPreviewMode, status: Target['status'], sector?: HTMLButtonElement) {
             const canvas = ctx.canvas
             const motion = mode === 'wheel' ? createWheelMotion() : undefined
-            const target: Target = { ctx, mode, status, ready: false, visible: true, motion }
+            const target: Target = { ctx, mode, status, reported: 'loading', ready: false, visible: true, motion }
             targets.set(canvas, target)
-            observer?.observe(canvas)
-
             const load: Load = loads.get(url) ?? { url, targets: new Set() }
             loads.set(url, load)
             load.targets.add(target)
-            load.failed = false
-            target.asset = load.asset
-            pump()
-            schedule()
-
-            if (sector && motion) {
-                const point = (event: PointerEvent, start: boolean) => {
-                    if (event.pointerType === 'touch' || media?.matches) return
-                    const { left, top, width, height } = canvas.getBoundingClientRect()
-                    const radius = Math.min(width, height) * 0.45
-                    if (radius > 0) motion.point(
-                        (event.clientX - left - width / 2) / radius,
-                        (top + height / 2 - event.clientY) / radius,
-                        start,
-                    )
+            function dispose() {
+                if (targets.get(canvas) !== target) return
+                targets.delete(canvas)
+                load.targets.delete(target)
+                target.asset = undefined
+                bestEffort(() => target.unbindPointer?.())
+                bestEffort(() => target.unbindCanvas?.())
+                bestEffort(() => observer?.unobserve(canvas))
+                if (!load.targets.size && loads.get(url) === load) {
+                    loads.delete(url)
+                    load.cancel?.()
+                    const asset = load.asset
+                    if (asset) bestEffort(() => disposeModel(asset.model))
+                    load.asset = undefined
                 }
-                const enter = (event: PointerEvent) => point(event, true)
-                const move = (event: PointerEvent) => point(event, false)
-                const leave = () => motion.leave()
-                sector.addEventListener('pointerenter', enter)
-                sector.addEventListener('pointermove', move)
-                sector.addEventListener('pointerleave', leave)
-                sector.addEventListener('pointercancel', leave)
-                target.unbindPointer = () => {
-                    sector.removeEventListener('pointerenter', enter)
-                    sector.removeEventListener('pointermove', move)
-                    sector.removeEventListener('pointerleave', leave)
-                    sector.removeEventListener('pointercancel', leave)
-                    target.unbindPointer = undefined
-                }
+                if (!targets.size) stop()
+                else scheduleFrames()
             }
 
-            return {
-                dispose() {
-                    if (targets.get(canvas) !== target) return
-                    target.unbindPointer?.()
-                    observer?.unobserve(canvas)
-                    targets.delete(canvas)
-                    load.targets.delete(target)
-                    target.asset = undefined
-                    if (!load.targets.size && loads.get(url) === load && (!load.parsing || load.asset)) {
-                        load.controller?.abort()
-                        if (load.asset) disposeModel(load.asset.model)
-                        load.asset = undefined
-                        loads.delete(url)
-                    }
-                    if (!targets.size) stop()
-                    else schedule()
-                },
+            try {
+                observer?.observe(canvas)
+                bindCanvas(canvas, target)
+                if (sector && motion) bindPointer(sector, canvas, target, motion)
+                if (contextLost || load.failed) report(target, 'error')
+                load.failed = false
+                target.asset = load.asset
+                pumpLoads()
+                scheduleFrames()
+                return { dispose }
+            } catch (error) {
+                dispose()
+                throw error
             }
         },
     }
 
-    media?.addEventListener('change', motionChanged)
-    document.addEventListener('visibilitychange', visibilityChanged)
-    renderer.domElement.addEventListener('webglcontextlost', contextUnavailable)
-    renderer.domElement.addEventListener('webglcontextrestored', contextRestored)
+    try {
+        renderer.debug.onShaderError = () => { shaderFailed = true }
+        media?.addEventListener('change', onMotionChange)
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        renderer.domElement.addEventListener('webglcontextlost', onContextLoss)
+        renderer.domElement.addEventListener('webglcontextrestored', onContextRestore)
+    } catch (error) {
+        stop(true, false)
+        throw error
+    }
     return api
 }
 
 let host: ReturnType<typeof createPreviewHost> | undefined
-let unavailable = false
 
 export function mountCarPreview(canvas: HTMLCanvasElement, modelUrl: string, mode: CarPreviewMode, status: Target['status'], sector?: HTMLButtonElement) {
-    if (unavailable) return
     try {
         canvas.width = frames[mode].width
         canvas.height = frames[mode].height
         const ctx = canvas.getContext('2d')
-        if (!ctx) return
+        if (!ctx) {
+            status('error')
+            return
+        }
         if (!host) {
             const scratch = document.createElement('canvas')
             const context = scratch.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
             if (!context) {
-                unavailable = true
+                status('error')
                 return
             }
-            const renderer = new WebGLRenderer({ canvas: scratch, context, alpha: true })
-            renderer.setSize(width, height, false)
-            renderer.setClearColor(0x000000, 0)
-            host = createPreviewHost(renderer)
+            let renderer: WebGLRenderer | undefined
+            try {
+                renderer = new WebGLRenderer({ canvas: scratch, context, alpha: true })
+                renderer.setSize(width, height, false)
+                renderer.setClearColor(0x000000, 0)
+                host = createPreviewHost(renderer)
+            } catch (error) {
+                if (renderer) releaseRenderer(renderer)
+                else bestEffort(() => context.getExtension('WEBGL_lose_context')?.loseContext())
+                throw error
+            }
         }
         return host.attach(modelUrl, ctx, mode, status, sector)
     } catch {
-        unavailable = !host
+        status('error')
     }
 }

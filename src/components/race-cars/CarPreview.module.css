@@ -16,4 +16,5 @@
 .fallback {
     width: min(80%, 2.125rem);
     height: min(90%, 2.125rem);
+    object-fit: contain;
 }

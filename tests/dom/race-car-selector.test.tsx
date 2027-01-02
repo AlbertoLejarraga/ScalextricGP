@@ -1,16 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { RaceInput } from '@/components/RaceInput'
+import type { CarPreviewMode, CarPreviewStatus } from '@/components/race-cars/car-preview-renderer'
 import { CAR_CATALOG } from '@/lib/race-cars/catalog'
 import type { RaceWithParticipants } from '@/types/database'
 
 vi.mock('@/actions/race', () => ({ submitRaceResult: vi.fn() }))
-vi.mock('@/components/race-cars/CarPreview', () => ({
-    CarPreview: ({ car, mode }: { car: { nickname: string }; mode?: string }) => (
-        <span aria-hidden="true" data-preview={car.nickname} data-mode={mode ?? 'row'} />
-    ),
-}))
+const { mountCarPreview } = vi.hoisted(() => ({ mountCarPreview: vi.fn() }))
+vi.mock('@/components/race-cars/car-preview-renderer', () => ({ mountCarPreview }))
 
 const created = '2026-01-01T00:00:00Z'
 
@@ -34,6 +32,10 @@ function chosenCar(name: string) {
 }
 
 beforeEach(() => {
+    mountCarPreview.mockReset().mockImplementation((_canvas, _url, _mode, status) => {
+        status('ready')
+        return { dispose: vi.fn() }
+    })
     Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -56,7 +58,7 @@ test('opens the wheel from a car without starting a drag, swaps cars, and restor
     await user.click(trigger)
     const dialog = within(screen.getByRole('dialog', { name: 'Elegir coche para Ada' }))
     expect(dialog.queryByRole('button', { name: /cerrar/i })).not.toBeInTheDocument()
-    expect(trigger.querySelector('[data-mode="row"]')).toHaveAttribute('data-preview', adaCar)
+    expect(trigger.querySelector('canvas')).toBeVisible()
     const choices = dialog.getAllByRole('button', { pressed: false }).concat(dialog.getByRole('button', { pressed: true }))
     expect(choices).toHaveLength(CAR_CATALOG.length)
     expect(dialog.getByRole('button', { pressed: true })).toHaveFocus()
@@ -64,15 +66,16 @@ test('opens the wheel from a car without starting a drag, swaps cars, and restor
         const choice = dialog.getByRole('button', { name: new RegExp(`^${nickname}, ${model}`) })
         expect(choice).toBeVisible()
         expect(choice).toBeEmptyDOMElement()
-        expect(choice.nextElementSibling).toHaveAttribute('aria-hidden', 'true')
-        expect(choice.nextElementSibling?.querySelector('[data-mode="wheel"]')).toHaveAttribute('data-preview', nickname)
+        const display = within(choice.nextElementSibling as HTMLElement)
+        expect(display.getByText(nickname)).toBeVisible()
+        expect(display.getByText(model)).toBeVisible()
     }
 
     await user.click(dialog.getByRole('button', { name: new RegExp(`^${beaCar}, .*Intercambiar con Bea`) }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(chosenCar('Ada')).toBe(beaCar)
     expect(chosenCar('Bea')).toBe(adaCar)
-    expect(trigger.querySelector('[data-mode="row"]')).toHaveAttribute('data-preview', beaCar)
+    await waitFor(() => expect(trigger.querySelector('canvas')).toBeVisible())
     await waitFor(() => expect(trigger).toHaveFocus())
 })
 
@@ -106,17 +109,72 @@ test('opens by keyboard, moves around the wheel, and cancels without changing th
 
 test('shows the same row preview in the keyboard drag overlay', async () => {
     const user = userEvent.setup()
-    const { container } = render(<RaceInput competitionId="drag-car" raceId="first" raceIndex={1} participants={drivers('first', ['Ada', 'Bea'])} />)
+    render(<RaceInput competitionId="drag-car" raceId="first" raceIndex={1} participants={drivers('first', ['Ada', 'Bea'])} />)
 
     const assigned = chosenCar('Ada')
+    const car = CAR_CATALOG.find(({ nickname }) => nickname === assigned)
     screen.getByRole('button', { name: /^Mover a Ada,/ }).focus()
     await user.keyboard('[Space]')
-    const previews = () => [...container.querySelectorAll('[data-mode="row"]')]
-        .filter(element => element.getAttribute('data-preview') === assigned)
-    expect(previews()).toHaveLength(2)
+    const previews = () => mountCarPreview.mock.calls
+        .filter(([canvas, url, mode]) => canvas.isConnected && url === car?.modelUrl && mode === 'row')
+        .map(([canvas]) => canvas as HTMLCanvasElement)
+    await waitFor(() => expect(previews()).toHaveLength(2))
     expect(previews().some(element => element.closest('div[aria-hidden="true"]'))).toBe(true)
     await user.keyboard('{Escape}')
     await waitFor(() => expect(previews()).toHaveLength(1))
+})
+
+test('conceals failed car names in the row and wheel, restores working previews, and permits an occupied swap after another fault', async () => {
+    const user = userEvent.setup()
+    const props = { competitionId: 'failed-swap', raceId: 'first', raceIndex: 1, participants: drivers('first', ['Ada', 'Bea']) }
+    const { unmount } = render(<RaceInput {...props} />)
+    const adaCar = chosenCar('Ada')
+    const car = CAR_CATALOG.find(({ nickname }) => nickname === chosenCar('Bea'))!
+    const accessibleName = `${car.nickname}, ${car.model}`
+    const callback = (mode: CarPreviewMode): ((status: CarPreviewStatus) => void) => mountCarPreview.mock.calls
+        .find(([canvas, url, view]) => canvas.isConnected && url === car.modelUrl && mode === view)?.[3]
+    const beaRow = carButton('Bea')
+    await waitFor(() => expect(callback('row')).toBeTypeOf('function'))
+    act(() => callback('row')('error'))
+    expect(within(beaRow).getByAltText(accessibleName)).toBeVisible()
+    expect(beaRow).not.toHaveAttribute('title')
+    expect(within(beaRow).queryByText(car.nickname)).not.toBeInTheDocument()
+
+    const trigger = carButton('Ada')
+    await user.click(trigger)
+    const dialog = within(screen.getByRole('dialog'))
+    const choice = dialog.getByRole('button', { name: `${accessibleName}. Intercambiar con Bea` })
+    const display = within(choice.nextElementSibling as HTMLElement)
+    await waitFor(() => expect(callback('wheel')).toBeTypeOf('function'))
+    const update = (status: CarPreviewStatus) => act(() => {
+        callback('wheel')(status)
+        callback('row')(status)
+    })
+    update('error')
+    expect(display.getByRole('img', { name: accessibleName })).toBeVisible()
+    expect(display.getByText(car.nickname)).not.toBeVisible()
+    expect(display.getByText(car.model)).not.toBeVisible()
+    expect(choice.getAttribute('title')).not.toContain(car.nickname)
+    expect(choice).toBeEnabled()
+
+    update('ready')
+    expect(display.getByText(car.nickname)).toBeVisible()
+    expect(display.getByText(car.model)).toBeVisible()
+    expect(display.queryByAltText(accessibleName)).not.toBeInTheDocument()
+    expect(within(beaRow).queryByAltText(accessibleName)).not.toBeInTheDocument()
+    update('error')
+    choice.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(chosenCar('Ada')).toBe(car.nickname)
+    expect(chosenCar('Bea')).toBe(adaCar)
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'CONFIRMAR RESULTADOS' })).toBeEnabled()
+
+    unmount()
+    render(<RaceInput {...props} />)
+    expect(chosenCar('Ada')).toBe(car.nickname)
+    expect(chosenCar('Bea')).toBe(adaCar)
 })
 
 test('rotates the cars in the official finish order onto the next grid, then keeps them on roster reordering', async () => {
