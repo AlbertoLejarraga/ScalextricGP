@@ -8,20 +8,27 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CarFront, UserRound } from 'lucide-react'
-import { useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import type { RaceParticipant, Player, Team, PlayerStats } from '@/types/database'
 import { submitRaceResult } from '@/actions/race'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { CarPreview } from '@/components/race-cars/CarPreview'
+import { CarWheel } from '@/components/race-cars/CarWheel'
+import type { RaceCarInput } from '@/lib/race-cars/assignments'
+import { getRaceCar, type RaceCar } from '@/lib/race-cars/catalog'
+import { useRaceCars } from '@/lib/race-cars/use-race-cars'
 import styles from './RaceInput.module.css'
 
 type Participant = RaceParticipant & { player: Player; team: Team }
 
 type RaceInputProps = {
     raceId: string
+    competitionId?: string
     participants: Participant[]
     raceIndex: number
     playerStats?: PlayerStats[]
+    previousRace?: RaceCarInput['previousRace']
 }
 
 const orderingHelp = 'Arrastra una fila para ordenar la llegada. Con el teclado, enfoca la posición, pulsa Espacio o Intro para levantar y soltar, usa las flechas arriba y abajo para mover y Escape para cancelar.'
@@ -96,17 +103,39 @@ function teamTint({ team }: Participant) {
     } as CSSProperties
 }
 
-function isBonusTarget(target: EventTarget) {
-    return target instanceof Element && target.closest('[data-race-bonus]') !== null
+function isRaceControl(target: EventTarget) {
+    return target instanceof Element && target.closest('[data-race-control]') !== null
 }
 
-function DriverDetails({ participant, streak }: { participant: Participant; streak: number }) {
+function DriverDetails({ participant, streak, car, openCar, carPickerOpen, disabled }: {
+    participant: Participant
+    streak: number
+    car?: RaceCar
+    openCar?: (trigger: HTMLButtonElement) => void
+    carPickerOpen?: boolean
+    disabled?: boolean
+}) {
     const { player } = participant
+    const preview = car
+        ? <CarPreview car={car} className={styles.carPreview} />
+        : <CarFront className={styles.car} />
     return (
         <>
-            <span className={styles.carBay} aria-hidden="true">
-                <CarFront className={styles.car} />
-            </span>
+            {openCar ? (
+                <button
+                    type="button"
+                    className={`${styles.carBay} ${styles.carButton}`}
+                    data-race-control
+                    aria-label={`Coche de ${player.name}: ${car?.nickname ?? 'sin asignar'}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={carPickerOpen}
+                    title={car ? undefined : 'Elegir coche'}
+                    disabled={disabled}
+                    onClick={event => openCar(event.currentTarget)}
+                >
+                    {preview}
+                </button>
+            ) : <span className={styles.carBay} aria-hidden="true">{preview}</span>}
             <span className={styles.avatar}>
                 {player.avatar_url
                     ? <img src={player.avatar_url} alt="" draggable={false} />
@@ -126,6 +155,7 @@ function BonusLabel({ fastest }: { fastest?: boolean }) {
 
 function SortableDriver({
     participant, place, streak, extraPoint, fastestLap, disabled, reducedMotion, onExtraPoint, onFastestLap,
+    car, openCar, carPickerOpen,
 }: {
     participant: Participant
     place: number
@@ -136,6 +166,9 @@ function SortableDriver({
     reducedMotion: boolean
     onExtraPoint: () => void
     onFastestLap: () => void
+    car?: RaceCar
+    openCar?: (trigger: HTMLButtonElement) => void
+    carPickerOpen?: boolean
 }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
         id: participant.player_id,
@@ -152,12 +185,12 @@ function SortableDriver({
             data-disabled={disabled || undefined}
             style={{ ...teamTint(participant), transform: CSS.Translate.toString(transform), transition }}
             onMouseDown={(event) => {
-                if (event.button === 0 && !isBonusTarget(event.target)) {
+                if (event.button === 0 && !isRaceControl(event.target)) {
                     listeners?.onMouseDown?.(event)
                 }
             }}
             onTouchStart={(event) => {
-                if (!isBonusTarget(event.target)) {
+                if (!isRaceControl(event.target)) {
                     listeners?.onTouchStart?.(event)
                 }
             }}
@@ -173,11 +206,12 @@ function SortableDriver({
             >
                 <span>{place}º</span>
             </button>
-            <DriverDetails participant={participant} streak={streak} />
+            <DriverDetails participant={participant} streak={streak} car={car} openCar={openCar}
+                carPickerOpen={carPickerOpen} disabled={disabled} />
             <button
                 type="button"
                 className={`${styles.bonus} ${styles.extra}`}
-                data-race-bonus
+                data-race-control
                 aria-label={`Punto extra (+1) para ${name}`}
                 aria-pressed={extraPoint}
                 disabled={disabled}
@@ -188,7 +222,7 @@ function SortableDriver({
             <button
                 type="button"
                 className={`${styles.bonus} ${styles.fastest}`}
-                data-race-bonus
+                data-race-control
                 aria-label={`Vuelta rápida para ${name}`}
                 aria-pressed={fastestLap}
                 disabled={disabled}
@@ -200,33 +234,38 @@ function SortableDriver({
     )
 }
 
-function DraggedDriver({ participant, place, streak, extraPoint, fastestLap }: {
+function DraggedDriver({ participant, place, streak, extraPoint, fastestLap, car }: {
     participant: Participant
     place: number
     streak: number
     extraPoint: boolean
     fastestLap: boolean
+    car?: RaceCar
 }) {
     return (
         <div aria-hidden="true" className={`${styles.row} ${styles.dragPreview}`} style={teamTint(participant)}>
             <span className={styles.position}><span>{place}º</span></span>
-            <DriverDetails participant={participant} streak={streak} />
+            <DriverDetails participant={participant} streak={streak} car={car} />
             <span className={`${styles.bonus} ${styles.extra}`} data-selected={extraPoint}><BonusLabel /></span>
             <span className={`${styles.bonus} ${styles.fastest}`} data-selected={fastestLap}><BonusLabel fastest /></span>
         </div>
     )
 }
 
-function RaceResultForm({ raceId, participants, raceIndex, playerStats = [] }: RaceInputProps) {
-    const [order, setOrder] = useState(() => initialOrder(participants))
+function RaceResultForm({ raceId, competitionId, participants, raceIndex, playerStats = [], previousRace }: RaceInputProps) {
+    const startingDrivers = useMemo(() => initialOrder(participants), [participants])
+    const [order, setOrder] = useState(startingDrivers)
     const [extraPoints, setExtraPoints] = useState<Record<string, boolean>>({})
     const [fastestLapPlayer, setFastestLapPlayer] = useState<string | null>(null)
     const [drag, setDrag] = useState<{ driverId: string; targetId: string | null } | null>(null)
+    const [carPickerId, setCarPickerId] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const submissionLocked = useRef(false)
+    const carPickerTrigger = useRef<HTMLButtonElement>(null)
     const dndId = useId()
     const helpId = useId()
+    const { assignments, selectCar } = useRaceCars({ competitionId, raceId, driverIds: startingDrivers, previousRace })
     const reducedMotion = useSyncExternalStore(subscribeToMotion, prefersReducedMotion, () => false)
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -234,10 +273,19 @@ function RaceResultForm({ raceId, participants, raceIndex, playerStats = [] }: R
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: reducedMotion ? 'auto' : 'smooth' }),
     )
     const roster = new Map(participants.map(participant => [participant.player_id, participant]))
-    const orderedIds = [...new Set([...order, ...initialOrder(participants)])].filter(id => roster.has(id))
+    const orderedIds = [...new Set([...order, ...startingDrivers])].filter(id => roster.has(id))
     const projectedIds = drag?.targetId ? moveDriver(orderedIds, drag.driverId, drag.targetId) : orderedIds
     const activeDriver = drag ? roster.get(drag.driverId) : undefined
     const streaks = new Map(playerStats.map(stats => [stats.player_id, stats.current_streak ?? 0]))
+    const carPickerDriver = carPickerId ? roster.get(carPickerId)?.player : undefined
+    const assignedCar = (id: string) => getRaceCar(assignments[id] ?? '')
+    const carOwners = new Map<string, string>()
+    if (carPickerDriver) {
+        for (const [id, carId] of Object.entries(assignments)) {
+            const driver = roster.get(id)
+            if (carId && driver) carOwners.set(carId, driver.player.name)
+        }
+    }
 
     const finishDrag = ({ active, over }: DragEndEvent) => {
         setDrag(null)
@@ -308,6 +356,12 @@ function RaceResultForm({ raceId, participants, raceIndex, playerStats = [] }: R
                                     fastestLap={fastestLapPlayer === id}
                                     disabled={submitting}
                                     reducedMotion={reducedMotion}
+                                    car={assignedCar(id)}
+                                    carPickerOpen={carPickerId === id}
+                                    openCar={Object.hasOwn(assignments, id) ? trigger => {
+                                        carPickerTrigger.current = trigger
+                                        setCarPickerId(id)
+                                    } : undefined}
                                     onExtraPoint={() => setExtraPoints(prev => ({ ...prev, [id]: !prev[id] }))}
                                     onFastestLap={() => setFastestLapPlayer(prev => prev === id ? null : id)}
                                 />
@@ -322,10 +376,24 @@ function RaceResultForm({ raceId, participants, raceIndex, playerStats = [] }: R
                                 streak={streaks.get(activeDriver.player_id) ?? 0}
                                 extraPoint={!!extraPoints[activeDriver.player_id]}
                                 fastestLap={fastestLapPlayer === activeDriver.player_id}
+                                car={assignedCar(activeDriver.player_id)}
                             />
                         )}
                     </DragOverlay>
                 </DndContext>
+                {carPickerDriver && carPickerId && (
+                    <CarWheel
+                        driver={{ name: carPickerDriver.name, avatar: carPickerDriver.avatar_url }}
+                        currentCarId={assignments[carPickerId]}
+                        owners={carOwners}
+                        returnFocus={() => carPickerTrigger.current?.focus()}
+                        onSelect={carId => {
+                            selectCar(carPickerId, carId)
+                            setCarPickerId(null)
+                        }}
+                        onDismiss={() => setCarPickerId(null)}
+                    />
+                )}
                 {!orderedIds.length && <p className={styles.help}>No hay pilotos en esta carrera.</p>}
                 {error && <p role="alert" className={styles.error}>{error}</p>}
                 <Button

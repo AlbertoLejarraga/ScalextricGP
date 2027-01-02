@@ -11,6 +11,7 @@ import { ReorganizeButton } from "@/components/ReorganizeButton";
 import { AddRoundButton } from "@/components/AddRoundButton";
 import { QRToggle, QRDisplay } from "@/components/QRComponents";
 import { WinnerModal } from "@/components/WinnerModal";
+import type { RaceParticipant } from "@/types/database";
 import { Trophy } from "lucide-react";
 import styles from "./live.module.css";
 
@@ -61,6 +62,17 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
 
     const isFinished = nextRaces.length === 0 && participants.length > 0;
     const currentRace = nextRaces[0];
+    const lastFinished = currentRace && races.findLast(
+        race => race.status === 'finished' && race.order_index < currentRace.order_index,
+    );
+    const previousRace = lastFinished ? {
+        raceId: lastFinished.id,
+        finishOrder: participants
+            .filter((entry: RaceParticipant): entry is RaceParticipant & { result_rank: number } =>
+                entry.race_id === lastFinished.id && typeof entry.result_rank === 'number')
+            .sort((a, b) => a.result_rank - b.result_rank)
+            .map(entry => entry.player_id),
+    } : undefined;
 
     // Check if tournament has started (any race finished)
     const hasStarted = races.some((r: any) => r.status === 'finished');
@@ -107,9 +119,11 @@ export default async function LivePage(props: { params: Promise<{ id: string }> 
                             {currentRace && (
                                 <RaceInput
                                     raceId={currentRace.id}
+                                    competitionId={id}
                                     participants={currentRace.race_participants}
                                     raceIndex={currentRace.order_index}
                                     playerStats={playerStandings}
+                                    previousRace={previousRace}
                                 />
                             )}
                         </div>

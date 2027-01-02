@@ -25,6 +25,14 @@ For classic, `optimizeScheduleOrder` reorders the generated lineups without chan
 - `reorganizePendingRaces` applies the classic order heuristic to existing lineups only when no race is finished. In multi-driver mode the action returns success without changing order, even when the button is shown.
 - [`UpNextPreview`](../src/components/UpNextPreview.tsx) offers move controls on races after the featured next one. `moveRaceOrder` swaps adjacent **pending** entries, skipping finished rows. The action itself has no format restriction or special protection for the current race; manual swaps can disrupt the generated rest pattern.
 
+### Cars in the live race
+
+The [car catalog](../src/lib/race-cars/catalog.json) has eight models. When a race first appears on the live page, the app shuffles the available cars if the host browser has no assignment history for the previous race. Otherwise it shifts the previous finish order one slot down onto the new starting grid: the last finisher's car goes to the first starter, and the winner's car goes to the second starter. Drivers without an available car keep the fallback icon. Choosing an occupied car swaps it with the other driver, and the resulting assignments are used for future rotations.
+
+The app stores assignments per competition and race in the host browser, not in the database. Use one live tab to manage cars. Reordering the finish list or reopening a race with Undo does not reseed cars for races already assigned.
+
+If a model cannot be loaded or rendered, the race list and selector use a generic car icon that does not need a network request. The car is identified by the icon's alternative text and the control's accessible name; on-screen labels appear only after a preview renders. The car remains selectable and race results still work.
+
 ## Results and standings
 
 [`RaceInput`](../src/components/RaceInput.tsx) requires unique positions for the whole grid and offers a single optional fastest-lap selection. [`submitRaceResult`](../src/actions/race.ts) accepts exactly one result per driver on the persisted race roster, with distinct integer ranks from `1` to `N` (the roster size), boolean extra-point flags, and at most one fastest lap. If supplied, fastest-lap flags must be booleans. A valid submission stores `N + 1 − rank`, plus three for fastest lap, in `result_points` and finishes the pending race in one transaction. A second submission cannot overwrite a finished race's scores. `extra_point` is a separate boolean. Competition standings add one for that flag; the database does not store a separate fastest-lap flag or lap time. Undo clears ranks, points and extra-point flags and reopens the finished race with the highest `order_index` (highest race ID breaks ties), also in one transaction.
