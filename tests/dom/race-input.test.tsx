@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { submitRaceResult } from '@/actions/race'
 import { RaceInput } from '@/components/RaceInput'
+import { buildStartingGrid } from '@/lib/logic/starting-grid'
 import type { RaceWithParticipants, Team } from '@/types/database'
 
 const { submitResult } = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const { submitResult } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/actions/race', () => ({ submitRaceResult: submitResult }))
+vi.mock('@/components/race-cars/car-preview-renderer', () => ({ mountCarPreview: () => ({ dispose: vi.fn() }) }))
 
 const createdAt = '2026-01-01T00:00:00.000Z'
 const raceId = 'race-1'
@@ -198,6 +200,40 @@ test('submits the supplied roster order without edits when lanes are incomplete'
         { playerId: 'driver-2', rank: 1, extraPoint: false, fastestLap: false },
         { playerId: 'driver-1', rank: 2, extraPoint: false, fastestLap: false },
     ])
+})
+
+test('rotates official finish-order cars onto the standings grid before a drag, not onto legacy lanes', async () => {
+    const user = userEvent.setup()
+    mockRowBoxes()
+    const competitionId = 'starting-grid-rotation'
+    const names = ['Ada', 'Bea', 'Cora', 'Dani']
+    const previous = participantsFor(raceId, names)
+    const { rerender } = render(<RaceInput competitionId={competitionId} raceId={raceId} raceIndex={1} participants={previous} />)
+    const car = (name: string) => screen.getByRole('button', { name: new RegExp(`^Coche de ${name}:`) })
+        .getAttribute('aria-label')?.split(': ')[1]
+    const [adaCar, beaCar, coraCar, daniCar] = names.map(car)
+    expect(new Set([adaCar, beaCar, coraCar, daniCar]).size).toBe(4)
+
+    const current = { id: 'race-2', order_index: 2 }
+    const participants = participantsFor(current.id, names).map((driver, index) => ({ ...driver, lane: index + 1 }))
+    const results = [previous[0], previous[3], previous[2], previous[1]].map((driver, index) => ({
+        ...driver, result_rank: index + 1, result_points: previous.length - index,
+    }))
+    const startingGridIds = buildStartingGrid(current, participants, [{ id: raceId, order_index: 1, status: 'finished' }], results)
+    const previousRace = { raceId, finishOrder: results.map(({ player_id }) => player_id) }
+    rerender(<RaceInput
+        competitionId={competitionId} raceId={current.id} raceIndex={2}
+        participants={participants} startingGridIds={startingGridIds} previousRace={previousRace}
+    />)
+
+    expectOrder(['Bea', 'Cora', 'Dani', 'Ada'])
+    expect(names.map(car)).toEqual([coraCar, beaCar, adaCar, daniCar])
+
+    await keyboardPickUp(user, 'Bea')
+    await user.keyboard('[ArrowDown][Space]')
+
+    expectOrder(['Cora', 'Bea', 'Dani', 'Ada'])
+    expect(names.map(car)).toEqual([coraCar, beaCar, adaCar, daniCar])
 })
 
 test('reorders with the keyboard and submits contiguous ranks with bonuses attached to drivers', async () => {
